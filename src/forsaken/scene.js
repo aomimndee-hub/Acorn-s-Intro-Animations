@@ -151,6 +151,12 @@ function heroZ(t) {
   const k = prog(t, 11.5, 13.0);
   return lerp(13.8, -3.2, 1 - (1 - k) * (1 - k));
 }
+/** A look-at point for a first-person camera: yaw 0 faces the tree (-z), pitch up is positive. */
+function fpLook(pos, yaw, pitch) {
+  const c = Math.cos(pitch);
+  return [pos[0] - Math.sin(yaw) * c * 10, pos[1] + Math.sin(pitch) * 10, pos[2] - Math.cos(yaw) * c * 10];
+}
+const easeOutBack = (x, k = 1.7) => 1 + (k + 1) * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2);
 const runBob = (t) => Math.abs(Math.cos((t - RUN0) * Math.PI * 2 * 1.45)) - 0.5;
 
 // Glitch sounds in the cut (bursts above 5.5 kHz): [start, length]
@@ -164,8 +170,8 @@ const GLITCHES = [
 /** 0..1 while a glitch sound plays (with a short tail), flickering frame to frame. */
 function glitchAt(t) {
   for (const [a, d] of GLITCHES) {
-    const end = a + Math.max(d, 0.1) + 0.08;
-    if (t >= a - 0.02 && t < end) return 0.55 + 0.45 * hash(Math.floor(t * 40));
+    const end = a + Math.max(d, 0.2) + 0.15;
+    if (t >= a - 0.02 && t < end) return 0.8 + 0.2 * hash(Math.floor(t * 40));
   }
   return 0;
 }
@@ -227,40 +233,65 @@ const SHOTS = [
       grade: { bg: 0, skyTop: "#3a0000", skyBot: "#c02010", red: 0.55, vig: 1.0, blur: 1 },
     };
   }],
-  [11.5, 13.0, (t, lt) => {
-    // first person: the last strides up the roots, stopping hard at the bark
+  [11.5, 12.75, (t, lt) => {
+    // first person: the last strides up the roots; the head bobs with each step and settles
     const z = heroZ(t);
-    const y = groundY(z);
-    const moving = 1 - prog(t, 13.0 - 0.4, 13.0);
-    const [hx, hy] = handheld(t, 0.08);
-    return {
-      show: { farm: 1 }, fp: true,
-      cam: [hx, y + 4.7 + runBob(t) * moving * 0.5 + hy, z - 0.2], look: [hx * 2, y + 5.2 - prog(t, 12.4, 13) * 0.8, z - 10], fov: 66 - prog(t, 12.2, 13) * 6,
-      roll: Math.sin(t * Math.PI * 2 * 1.45) * 0.035 * moving,
-      light: SUNSET_LIGHT, fog: ["#c98b5a", 120, 520],
-      grade: { ...SUNSET, warm: 0.3, blur: smooth(t, 12.3, 12.9) * 6, vig: 0.8 },
-    };
-  }],
-  [13.0, 16.5, (t, lt) => {
-    // first person: looking up the trunk; breath and a slow sway
+    const y = groundYSoft(z);
+    const moving = 1 - prog(t, 12.3, 12.75);
+    const step = Math.sin((t - RUN0) * Math.PI * 2 * 1.45);
     const [hx, hy] = handheld(t, 0.06);
-    const up = easeInOut(prog(t, 13.0, 15.2));
+    const pos = [hx + step * 0.12 * moving, y + 4.7 + runBob(t) * moving * 0.45 + hy, z - 0.2];
     return {
       show: { farm: 1 }, fp: true,
-      cam: [hx, 5.2 + 4.75 + hy + Math.sin(t * 1.7) * 0.04, -2.8 + up * 0.6], look: [sn(t * 0.4) * 2, 9 + up * 56, TZ], fov: 64, roll: sn(t * 0.3, 2) * 0.05,
+      cam: pos, look: fpLook(pos, step * 0.03 * moving + hx * 0.2, 0.06 - prog(t, 12.2, 12.75) * 0.14 + hy * 0.1), fov: 66 - prog(t, 12.2, 12.75) * 6,
+      roll: step * 0.04 * moving,
       light: SUNSET_LIGHT, fog: ["#c98b5a", 120, 520],
-      grade: { ...SUNSET, skyTop: "#d6dbe8", skyBot: "#fff1de", warm: 0.2, vig: 0.8 }, flashRed: 1,
+      grade: { ...SUNSET, warm: 0.3, blur: smooth(t, 12.25, 12.7) * 7, vig: 0.8 },
     };
   }],
-  [16.5, 23.5, (t, lt) => {
-    // first person, face to the bark; his own sleeve reaches into frame to touch it
-    const [hx, hy] = handheld(t, 0.05);
+  [12.75, 13.0, (t, lt) => {
+    // face to the bark: everything is a brown blur, one red frame
+    const pos = [0.05, 9.95, -3.0];
+    return {
+      show: { farm: 1 }, fp: true, cam: pos, look: fpLook(pos, 0.02, -0.12 + lt * 0.2), fov: 60,
+      light: SUNSET_LIGHT, fog: ["#c98b5a", 120, 520],
+      grade: { ...SUNSET, warm: 0.3, blur: 8, vig: 1.0, red: lt > 0.05 && lt < 0.12 ? 0.9 : 0 },
+    };
+  }],
+  [13.0, 15.75, (t, lt) => {
+    // the eyes whip up the trunk (overshoot and settle), then drift: breath, a slow turn of the head
+    const whip = easeOutBack(prog(t, 13.0, 13.32), 1.4);
+    const pitch = lerp(0.0, 1.36, whip) + sn(t * 0.3, 1) * 0.025;
+    const yaw = sn(t * 0.22, 2) * 0.13;
+    const [hx, hy] = handheld(t, 0.04);
+    const pos = [hx, 9.95 + hy + Math.sin(t * 1.6) * 0.05, -2.9];
+    return {
+      show: { farm: 1 }, fp: true, cam: pos, look: fpLook(pos, yaw, pitch), fov: 64, roll: sn(t * 0.18, 3) * 0.1 + lt * 0.035,
+      light: SUNSET_LIGHT, fog: ["#c98b5a", 120, 520],
+      grade: { ...SUNSET, skyTop: "#d6dbe8", skyBot: "#fff1de", warm: 0.2, vig: 0.85, blur: (1 - prog(t, 13.0, 13.35)) * 6 }, flashRed: 1,
+    };
+  }],
+  [15.75, 16.45, (t, lt) => {
+    // and whip back down to the bark, rolling as the head drops
+    const k = easeInOut(prog(t, 15.75, 16.15));
+    const pos = [0.1, 9.95, -2.95];
+    return {
+      show: { farm: 1 }, fp: true, cam: pos, look: fpLook(pos, 0.1 - k * 0.15, lerp(1.36, -0.12, k)), fov: 62, roll: Math.sin(k * Math.PI) * 0.35,
+      light: SUNSET_LIGHT, fog: ["#c98b5a", 120, 520],
+      grade: { ...SUNSET, warm: 0.35, blur: 2 + Math.sin(k * Math.PI) * 7, vig: 0.95 }, flashRed: 1,
+    };
+  }],
+  [16.45, 23.5, (t, lt) => {
+    // face to the bark; his own sleeve slides in from the lower left, trembles, and draws back
+    const reach = smooth(t, 20.85, 21.35) * (1 - smooth(t, 22.35, 22.9));
+    const [hx, hy] = handheld(t, 0.04);
+    const pos = [-0.2 + hx, 9.95 + hy + Math.sin(t * 1.6) * 0.035, -2.95];
     return {
       show: { farm: 1 }, fp: true,
-      hero: { pos: [0, 5.2, -3.4], rotY: Math.PI, pose: "touch", noHead: true },
-      cam: [-0.2 + hx, 9.95 + hy + Math.sin(t * 1.7) * 0.03, -2.95], look: [-0.6 + sn(t * 0.3) * 0.5, 8.6 + sn(t * 0.25, 1) * 0.6, -7], fov: 62, roll: sn(t * 0.3, 3) * 0.06,
+      hero: { pos: [0.3, 5.2, -2.4], rotY: Math.PI, pose: "stand", to: "touch", blend: reach, noHead: true },
+      cam: pos, look: fpLook(pos, 0.08 + sn(t * 0.25) * 0.06, -0.12 + sn(t * 0.2, 1) * 0.05), fov: 62, roll: sn(t * 0.22, 3) * 0.06,
       light: SUNSET_LIGHT, fog: ["#c98b5a", 120, 520],
-      grade: { ...SUNSET, warm: 0.35, blur: 2.2 + sn(t * 0.5) * 1.2, vig: 1.0 }, flashRed: 1,
+      grade: { ...SUNSET, warm: 0.35, blur: 3 + sn(t * 0.4) * 1.5, vig: 1.0 }, flashRed: 1,
     };
   }],
   [23.5, 25.95, (t, lt) => {
@@ -311,31 +342,38 @@ const SHOTS = [
     };
   }],
   // ---- chorus ------------------------------------------------------------------------------------
-  [CHORUS, 54.0, (t, lt) => ({
-    show: { farm: 1 }, hero: { pos: [0, 0, 62], rotY: 0, pose: "hug", face: "worried" },
-    cam: [Math.sin(lt * 0.3) * 2, 0.7, 71 - lt * 0.4], look: [0, 6.5, 62], fov: 50, roll: Math.sin(lt * 0.7) * 0.04,
-    light: { hemi: 0.35, sunI: 0.3, backI: 1.5 }, fog: ["#300", 20, 160],
-    grade: { bg: 1, rayC: [0.5, 0.42], ...RED, poster: 3, zig: smooth(lt, 2.2, 3) * 0.8, vig: 0.7 },
+  [CHORUS, 53.6, (t, lt) => {
+    // he walks toward us under a red sky; black squares eat his face
+    const z = 64 + lt * 1.5;
+    const [hx, hy] = handheld(t, 0.1);
+    return {
+      show: { farm: 1 }, hero: { pos: [0, 0, z], rotY: 0.25, pose: "walk", pt: t * 0.85, face: "worried", faceBlock: smooth(t, 48.3, 53.0) },
+      cam: [-2.6 + hx, 2.0 + hy, z + 6.2 - lt * 0.15], look: [0.3, 4.6, z], fov: 50, roll: -0.06 + sn(t * 0.3) * 0.03,
+      light: { hemi: 1.0, sunI: 1.6, backI: 1.2 }, fog: ["#3a0000", 40, 220],
+      grade: { bg: 0, skyTop: "#2a0000", skyBot: "#ff3418", ...RED, poster: 3, zig: 0.55, vig: 0.75 },
+    };
+  }],
+  [53.6, 54.4, () => ({ show: {}, cam: [0, 0, 10], look: [0, 0, 0], grade: { bg: 3, dark: 1 } })],
+  [54.4, 57.5, (t, lt) => ({
+    // Cappy lies unconscious beside his hat, at the foot of the root steps
+    show: { farm: 1 }, hat: [1.6, 0.2, 27.2], chars: { cappy: { pos: [-1.2, 0, 22.5], rotY: 0.3, pose: "out", noHat: true } },
+    cam: [6.2 - lt * 0.3, 3.6, 25.5], look: [-0.2, 0.5, 24.6], fov: 50,
+    light: { hemi: 2, sunI: 2.4 }, fog: ["#200", 30, 200],
+    grade: { bg: 3, ...RED, poster: 4, vig: 0.9, invert: t > 56.15 && t < 56.5 ? 1 : 0 },
   })],
-  [54.0, 57.4, (t, lt) => ({
-    show: { farm: 1 }, hero: { pos: [-3, 0.2, 26], rotY: 0.5, pose: "lie" },
-    cam: [5 - lt * 0.5, 7, 33], look: [-3, 0.6, 25], fov: 48,
-    light: { hemi: 1.2, sunI: 1.6 }, fog: ["#200", 30, 200],
-    grade: { bg: 3, ...RED, poster: 4, invert: lt > 1.8 && lt < 2.25 ? 1 : 0, vig: 0.9 },
-  })],
-  [57.4, 59.6, (t, lt) => ({
-    show: { farm: 1 }, hero: { pos: HERO, rotY: 0.15, pose: "stand", face: "worried", extra: { head: 0.1 } },
-    cam: [0.9, 4.7, HERO[2] + 2.8 - lt * 0.2], look: [0, 4.6, HERO[2]], fov: 40,
+  [57.5, 59.6, (t, lt) => ({
+    show: { farm: 1 }, hat: [1.6, 0.2, 27.2], chars: { cappy: { pos: [-1.2, 0, 22.5], rotY: 0.3, pose: "out", noHat: true } },
+    cam: [-2.4 + lt * 0.2, 1.5, 30.2], look: [0.6, 0.6, 26.9], fov: 42,
     light: { hemi: 2, sunI: 2.4 }, grade: { bg: 3, ...RED, poster: 5, vig: 1.0 },
   })],
   [59.6, 62.6, (t, lt) => ({
-    show: { farm: 1 }, hat: [1.6, 0.2, 27.2], hero: { pos: [-1.2, 0, 26], rotY: 0.3, pose: "lie" },
+    show: { farm: 1 }, hat: [1.6, 0.2, 27.2], chars: { cappy: { pos: [-1.2, 0, 22.5], rotY: 0.3, pose: "out", noHat: true } },
     cam: [3.6 - lt * 0.3, 1.8, 31], look: [1.4, 0.4, 27.4], fov: 44,
     light: { hemi: 2, sunI: 2.4 }, grade: { bg: 3, ...RED, poster: 5, vig: 1.0 },
   })],
   [62.6, 64.6, (t, lt) => ({
-    show: { farm: 1 }, hat: [1.6, 0.2, 27.2], hero: { pos: [-1.2, 0, 26], rotY: 0.3, pose: "lie" },
-    cam: [-3, 2.6, 31.5], look: [0.5, 0.6, 26.5], fov: 50,
+    show: { farm: 1 }, hat: [1.6, 0.2, 27.2], chars: { cappy: { pos: [-1.2, 0, 22.5], rotY: 0.3, pose: "out", noHat: true } },
+    cam: [-3, 2.6, 31.5], look: [0.4, 0.6, 25.5], fov: 50,
     light: { hemi: 2, sunI: 2.4 }, grade: { bg: 3, ...RED, poster: 5, vig: 1.0, invert: beatPulse(t, 0.05) > 0.6 ? 1 : 0 },
   })],
   [64.6, 67.6, (t, lt) => ({
@@ -380,13 +418,31 @@ const SHOTS = [
     cam: [0.5, 5.4, 49 - lt * 1.2], look: [0, 24, TZ], fov: 52,
     light: SUNSET_LIGHT, grade: { ...SUNSET, warm: 0.9, vig: 1.4, dark: 0.15 },
   })],
-  [84.6, 88.1, (t, lt) => {
-    const fall = easeInCubic(prog(lt, 2.2, 3.3));
+  [84.6, 86.0, (t, lt) => ({
+    // the farm at dusk, wide
+    show: { farm: 1 },
+    cam: [20 - lt * 1.5, 7, 64], look: [0, 12, 8], fov: 50,
+    light: SUNSET_LIGHT, grade: { ...SUNSET, warm: 0.5, vig: 1.0 },
+  })],
+  [86.0, 88.1, (t, lt) => {
+    // the NPC faces us in daylight; a red frame; then it lunges, one hand reaching into the lens
+    const red = t >= 86.9 && t < 87.0;
+    const lunge = easeInOut(prog(t, 87.0, 87.42));
+    const close = t >= 87.45;
+    const z = NPC[2] + lunge * 2.2;
+    const tilt = lunge * 0.5;
+    const head = [0, 4.6 * Math.cos(tilt), z + 4.6 * Math.sin(tilt)];
     return {
       show: { farm: 1 }, finale: true,
-      cam: [0, 4.4, 30 - lt * 0.6], look: [0, 4 - fall * 2, 21], fov: 46,
-      light: { ...SUNSET_LIGHT, hemi: 1.8, sunI: 2.6 }, grade: { ...SUNSET, warm: 0.2, red: smooth(lt, 0.8, 1.8) * 0.5, vig: 0.8, dark: smooth(lt, 3.1, 3.4) },
-      npc: { pos: NPC, rotY: 0, rotX: fall * 1.2, pose: "reach", face: lt > 1.8 ? "grin" : "smile" },
+      npc: { pos: [0, 0, z], rotY: 0, rotX: tilt, pose: "idle", to: "lunge", blend: lunge, face: lunge > 0.2 ? "grin" : "smile" },
+      cam: close ? [0.5, head[1] + 0.2, head[2] + 2.4] : [0, 4.4 + lunge * 0.3, 27.5 - lt * 0.3], look: close ? head : [0, 4.1 - lunge * 0.4, lerp(21, head[2] - 1, lunge)], fov: close ? 60 : lerp(46, 78, lunge),
+      roll: lunge * 0.1,
+      light: { hemi: 1.6, sunI: 2.4 }, fog: ["#bcd3ea", 150, 600],
+      grade: red || close
+        ? { bg: 0, skyTop: "#3a0000", skyBot: "#ff2a10", ...RED, poster: 3, vig: 0.9 }
+        : { bg: 0, skyTop: "#5f95dd", skyBot: "#eaf3fb", vig: 0.5, blur: lunge * 1.5 },
+      maze: t >= 87.6 && t < 87.72,
+      blue: t >= 87.72,
     };
   }],
 ];
@@ -671,28 +727,128 @@ function remember(st, cv) {
  */
 function echoes(ctx, st, cv, t, g) {
   const { W, H } = st;
-  const f = Math.floor(t * 30);
+  const f = Math.floor(t * 24);
+  const past = (back) => (st.hn > back ? st.hist[(st.hi - 1 - back + st.hist.length * 2) % st.hist.length] : cv);
   ctx.save();
-  const layers = [];
-  if (st.hn) for (const back of [2, 5]) if (back < st.hn) layers.push(st.hist[(st.hi - 1 - back + st.hist.length * 2) % st.hist.length]);
-  layers.push(cv, cv);
+  // stutter: some frames simply repeat an older frame underneath everything
+  if (hash(f * 41) > 0.45) {
+    ctx.globalAlpha = 1;
+    ctx.drawImage(past(3 + Math.floor(hash(f * 43) * 4)), 0, 0, W, H);
+  }
+  // copies of this and earlier frames stacked on top, each shifted and scaled
+  const layers = [past(1), past(3), past(5), past(7), cv, cv];
   layers.forEach((img, i) => {
-    const k = 1 + (i + 1) * 0.045 * (0.5 + hash(f * 7 + i));
-    const dx = (hash(f * 13 + i * 3) - 0.5) * W * 0.07;
-    const dy = (hash(f * 17 + i * 5) - 0.5) * H * 0.04;
-    ctx.globalAlpha = (0.32 + 0.2 * hash(f + i)) * g;
-    ctx.globalCompositeOperation = hash(f * 3 + i) > 0.8 ? "difference" : i % 2 ? "screen" : "source-over";
+    const k = 1 + (0.03 + hash(f * 7 + i) * 0.12) * (i % 3 === 2 ? -0.6 : 1);
+    const dx = (hash(f * 13 + i * 3) - 0.5) * W * 0.14;
+    const dy = (hash(f * 17 + i * 5) - 0.5) * H * 0.08;
+    ctx.globalAlpha = (0.45 + 0.3 * hash(f + i)) * g;
+    ctx.globalCompositeOperation = hash(f * 3 + i) > 0.94 ? "difference" : "source-over";
     ctx.drawImage(img, (W - W * k) / 2 + dx, (H - H * k) / 2 + dy, W * k, H * k);
   });
-  // a few torn horizontal strips
+  // torn horizontal strips
   ctx.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = 0.9 * g;
-  for (let i = 0; i < 4; i++) {
+  ctx.globalAlpha = g;
+  for (let i = 0; i < 7; i++) {
     const y = hash(f * 19 + i) * H;
-    const h = H * (0.015 + hash(f * 23 + i) * 0.05);
-    const dx = (hash(f * 29 + i) - 0.5) * W * 0.15;
-    ctx.drawImage(cv, 0, (y / H) * cv.height, cv.width, (h / H) * cv.height, dx, y, W, h);
+    const h = H * (0.01 + hash(f * 23 + i) * 0.06);
+    const dx = (hash(f * 29 + i) - 0.5) * W * 0.25;
+    ctx.drawImage(cv, 0, (y / H) * cv.height, cv.width, Math.max(1, (h / H) * cv.height), dx, y, W, h);
   }
+  ctx.restore();
+}
+
+/** Black squares eating a face: cells of a grid over the head, filling in one by one. */
+function faceBlocks(ctx, st, world, pos, k, t) {
+  if (k <= 0.01) return;
+  const c = world.project([pos[0], pos[1] + 4.7, pos[2]], st.W, st.H);
+  const e = world.project([pos[0] + 0.7, pos[1] + 4.7, pos[2]], st.W, st.H);
+  if (c.behind) return;
+  const r = Math.max(6, Math.hypot(e.x - c.x, e.y - c.y)) * 1.25;
+  const N = 6;
+  const cell = (r * 2) / N;
+  const n = Math.floor(k * N * N);
+  const order = [];
+  for (let i = 0; i < N * N; i++) {
+    const gx = i % N;
+    const gy = Math.floor(i / N);
+    // fill from the middle of the face outward, a little at random
+    order.push([Math.hypot(gx - 2.5, gy - 2.6) + hash(i * 7) * 1.6, gx, gy]);
+  }
+  order.sort((a, b) => a[0] - b[0]);
+  ctx.save();
+  ctx.fillStyle = "#050000";
+  const j = Math.floor(t * 12);
+  for (let i = 0; i < n; i++) {
+    const [, gx, gy] = order[i];
+    const wob = (hash(i * 13 + j) - 0.5) * cell * 0.15;
+    ctx.fillRect(c.x - r + gx * cell + wob, c.y - r + gy * cell - wob, cell + 1, cell + 1);
+  }
+  ctx.restore();
+}
+
+/** A black-and-white maze, one frame. */
+function maze(ctx, st, t) {
+  const { W, H } = st;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = Math.max(2, H * 0.012);
+  ctx.beginPath();
+  const s = H / 18;
+  for (let y = 0; y < H / s + 1; y++) for (let x = 0; x < W / s + 1; x++) {
+    if (hash(x * 31 + y * 17) > 0.5) {
+      ctx.moveTo(x * s, y * s);
+      ctx.lineTo(x * s + s, y * s);
+    } else {
+      ctx.moveTo(x * s, y * s);
+      ctx.lineTo(x * s, y * s + s);
+    }
+  }
+  ctx.stroke();
+}
+
+/** The blue screen it all ends on. */
+function blueScreen(ctx, st, t) {
+  const { W, H } = st;
+  ctx.fillStyle = "#1f5fd6";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#e8f0ff";
+  ctx.font = `${Math.max(16, H * 0.06)}px ${PIXEL}`;
+  ctx.textBaseline = "top";
+  const lines = ["68747470733a2f2f6e6f736f692e74726565", "", "NOSOI.EXE has stopped responding.", "> spread_"];
+  lines.forEach((l, i) => ctx.fillText(l.slice(0, Math.floor((t - 87.72) * 160)), W * 0.06, H * (0.14 + i * 0.09)));
+}
+
+/**
+ * Lyrics are drawn into their own layer so they can be doubled: during the
+ * verse every word carries a shifted ghost of itself, and on a glitch sound
+ * the whole layer is stacked several times, offset, one copy inverted.
+ */
+function textLayer(ctx, st, t, shot, g) {
+  const c = ctx.canvas;
+  if (!st._tl || st._tl.width !== c.width || st._tl.height !== c.height) {
+    st._tl = Object.assign(document.createElement("canvas"), { width: c.width, height: c.height });
+  }
+  const lx = st._tl.getContext("2d");
+  lx.setTransform(1, 0, 0, 1, 0, 0);
+  lx.clearRect(0, 0, c.width, c.height);
+  lx.setTransform(ctx.getTransform());
+  words(lx, st, t, shot);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const f = Math.floor(t * 12);
+  const verse = t >= 26.7 && t < CHORUS ? 0.5 : 0;
+  const copies = g > 0 ? 4 : verse ? 1 : 0;
+  for (let i = 0; i < copies; i++) {
+    const dx = (hash(f * 7 + i) - 0.3) * c.width * (g > 0 ? 0.05 : 0.012);
+    const dy = (hash(f * 11 + i) - 0.3) * c.height * (g > 0 ? 0.05 : 0.02);
+    ctx.globalAlpha = g > 0 ? 0.55 + 0.3 * hash(f + i) : verse;
+    ctx.globalCompositeOperation = g > 0 && i === 3 ? "difference" : "source-over";
+    ctx.drawImage(st._tl, dx, dy);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  ctx.drawImage(st._tl, 0, 0);
   ctx.restore();
 }
 
@@ -740,8 +896,9 @@ export function render(ctx, st, t) {
   if (g > 0) {
     s3.grade.glitch = Math.max(s3.grade.glitch || 0, 0.9);
     if (shot.flashRed) {
-      s3.grade.red = 0.9;
+      s3.grade.red = 1;
       s3.grade.poster = s3.grade.poster || 4;
+      s3.grade.dark = Math.max(s3.grade.dark || 0, 0.25);
     }
   }
   // beat: small push and shake once the music is in
@@ -779,12 +936,19 @@ export function render(ctx, st, t) {
         if (!head.behind && head.x > -50 && head.x < W + 50) nameTag(ctx, st, name, head.x, head.y);
       }
     }
+    if (shot.hero?.faceBlock) faceBlocks(ctx, st, world, shot.hero.pos, shot.hero.faceBlock, t);
+  }
+  if (shot.maze) maze(ctx, st, t);
+  if (shot.blue) {
+    blueScreen(ctx, st, t);
+    ctx.restore();
+    return;
   }
   // HUD
   const layer = t < 26.75 ? "layer 1" : t < CHORUS ? "layer 2" : t < 77.5 ? "layer 3" : "layer ε";
   hudTag(ctx, st, layer, t < 26.75 ? smooth(t, 0.2, 0.8) : 1);
   spectrum(ctx, st, t);
-  words(ctx, st, t, shot);
+  textLayer(ctx, st, t, shot, g);
   // grain
   if (st.grain) {
     if (!st._gp || st._gc !== ctx) {
@@ -800,7 +964,7 @@ export function render(ctx, st, t) {
     ctx.restore();
   }
   // fade in, cut to black at the end
-  const black = (1 - smooth(t, 0, 0.6)) + smooth(t, 87.55, 87.7);
+  const black = 1 - smooth(t, 0, 0.6);
   if (black > 0.01) {
     ctx.fillStyle = `rgba(0,0,0,${clamp(black)})`;
     ctx.fillRect(0, 0, W, H);
@@ -809,4 +973,4 @@ export function render(ctx, st, t) {
 }
 
 /** Shot list exposed for the warm-up pass. */
-export const WARM = [1, 7, 8.6, 9.6, 11.1, 12, 14, 14.25, 18, 21.7, 24.5, 26.2, 27.1, 28, 37.5, 40, 50, 55, 58, 61, 66, 70, 76, 78, 79.5, 81, 83, 86];
+export const WARM = [1, 7, 8.6, 12.9, 13.1, 16, 21.2, 48, 53.9, 55, 56.3, 86.5, 86.95, 87.2, 87.5, 9.6, 11.1, 12, 14, 14.25, 18, 21.7, 24.5, 26.2, 27.1, 28, 37.5, 40, 50, 55, 58, 61, 66, 70, 76, 78, 79.5, 81, 83, 86];

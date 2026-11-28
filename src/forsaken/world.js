@@ -379,7 +379,10 @@ function loadAvatar(ch, file, atlas) {
           const bb = g.boundingBox;
           const cx = (bb.min.x + bb.max.x) / 2;
           const cy = (bb.min.y + bb.max.y) / 2;
-          if (/handle/i.test(name)) into(ch.neck, g, 0);
+          if (/handle/i.test(name)) {
+            into(ch.neck, g, 0);
+            ch.hatMesh = ch.neck.children[ch.neck.children.length - 1];
+          }
           else if (cy > 4.2) into(ch.neck, g, 0); // head
           else if (cy < 2) into(cx > 0 ? ch.rLeg : ch.lLeg, g, 0.18);
           else if (Math.abs(cx) > 1.2) into(cx > 0 ? ch.rArm : ch.lArm, g, 0.18);
@@ -533,10 +536,24 @@ const POSES = {
   }),
   // first person: one arm reaches up to touch the bark, trembling
   touch: (t) => ({ ...breathe(t, 0.6), rArm: -1.75 + sn(t * 0.7, 1) * 0.12 + Math.sin(t * 12) * 0.015, rArmZ: 0.3, lArm: -0.2 + sn(t * 0.6, 2) * 0.1 }),
+  walk: (t) => {
+    // heavy, tired steps: weight rolls over the planted foot, the head hangs a little
+    const ph = t * Math.PI * 2 * 0.9;
+    const s = Math.sin(ph);
+    return {
+      lLeg: s * 0.5, rLeg: -s * 0.5, lArm: -Math.sin(ph - 0.35) * 0.4, rArm: Math.sin(ph - 0.35) * 0.4, lArmZ: 0.06, rArmZ: -0.06,
+      bob: Math.abs(Math.cos(ph)) * 0.12 - 0.06, sway: Math.cos(ph) * 0.04, twist: s * 0.07, lean: 0.08,
+      head: 0.14 + Math.abs(Math.cos(ph)) * 0.03, headY: -s * 0.05 + sn(t * 0.3, 2) * 0.1, headZ: -Math.cos(ph) * 0.03,
+    };
+  },
+  // face down, out cold: arms thrown out, head turned to one side
+  out: (t) => ({ lArm: -2.7, rArm: 0.35, lArmZ: -0.35, rArmZ: 0.25, lLeg: 0.1, rLeg: -0.18, headY: 1.1, lieDown: -1, breath: Math.sin(t * 0.9) * 0.012 }),
+  // one hand thrown at the lens, the body following it
+  lunge: (t) => ({ rArm: -1.7 + Math.sin(t * 9) * 0.03, rArmZ: 0.18, lArm: 0.45, lArmZ: 0.2, head: -0.12, headZ: 0.12, lean: 0.12, lLeg: 0.3, rLeg: -0.35 }),
   limp: (t) => ({ ...breathe(t, 0.8), lArm: 0.15, rArm: -0.1, lArmZ: 0.15, rArmZ: -0.15, head: 0.2, lean: 0.25 + sn(t * 0.6, 1) * 0.05 }),
 };
 
-const POSE_KEYS = ["lArm", "rArm", "lArmZ", "rArmZ", "lLeg", "rLeg", "head", "headY", "headZ", "bob", "sway", "twist", "lean", "seat"];
+const POSE_KEYS = ["lieDown", "breath", "lArm", "rArm", "lArmZ", "rArmZ", "lLeg", "rLeg", "head", "headY", "headZ", "bob", "sway", "twist", "lean", "seat"];
 function poseValues(name, t, extra) {
   const f = POSES[name] || POSES.stand;
   return { ...f(t), ...extra };
@@ -563,7 +580,7 @@ function applyPose(ch, name, t, extra = {}, to = null, blend = 0) {
   ch.body.position.set(0, (p.seat ? -1.0 * p.seat : 0) + (p.bob || 0), 0);
   ch.body.rotation.set(p.lean || 0, p.twist || 0, p.sway || 0);
   if (p.lieDown) {
-    ch.body.rotation.set(-Math.PI / 2 + (p.breath || 0), 0, 0);
+    ch.body.rotation.set((p.lieDown < 0 ? Math.PI / 2 : -Math.PI / 2) + (p.breath || 0), 0, 0);
     ch.body.position.set(0, 0.5, 0);
   }
 }
@@ -1266,6 +1283,7 @@ export function createWorld() {
         c.root.rotation.set(p.rotX || 0, p.rotY || 0, p.rotZ || 0);
         applyPose(c, p.pose || "idle", (p.pt ?? t) + (k === "cappy" ? 3.1 : k === "noob" ? 7.3 : 0), p.extra, p.to, p.blend || 0);
         c.neck.visible = !p.noHead;
+        if (c.hatMesh) c.hatMesh.visible = !p.noHat;
         let face = p.face || (k === "rochas" ? "worried" : k === "cappy" ? "blank" : "noob");
         if (k === "noob") face = face === "grin" ? "noobGrin" : "noob";
         c.setFace(face);
