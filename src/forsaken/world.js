@@ -1154,6 +1154,7 @@ const POST_FRAG = /* glsl */ `
   uniform float uDark;    // crush
   uniform float uFlash;   // add white
   uniform float uGreen;   // green-black night vision
+  uniform float uCopy;    // photocopy: white/cyan highlights, red mids, black shadows, ink specks
   varying vec2 vUv;
 
   float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -1258,6 +1259,17 @@ const POST_FRAG = /* glsl */ `
       c = mix(c, mix(vec3(0.02, 0.0, 0.0), vec3(0.75, 0.04, 0.06), step(0.55, fract(n * 7.0))), m);
     }
   #endif
+  #ifdef COPY
+    {
+      float lc = dot(c, vec3(0.299, 0.587, 0.114));
+      vec3 pc = lc > 0.6 ? vec3(1.0) : lc > 0.46 ? vec3(0.55, 0.96, 1.0) : lc > 0.3 ? vec3(0.82, 0.05, 0.05) : mix(vec3(0.08, 0.0, 0.0), vec3(0.32, 0.02, 0.02), lc / 0.3);
+      // ink specks, like spattered blood, only on the bright figure
+      float speck = noise(uv * vec2(uRes.x / uRes.y, 1.0) * 70.0 + floor(uTime * 8.0) * 3.1);
+      float blot = noise(uv * vec2(uRes.x / uRes.y, 1.0) * 9.0 + 7.0);
+      if (speck > 0.78 && blot > 0.5 && lc > 0.46) pc = vec3(0.08, 0.0, 0.0);
+      c = mix(c, pc, uCopy);
+    }
+  #endif
   #ifdef GREEN
     {
       vec3 g = mix(vec3(0.0, 0.02, 0.0), vec3(0.1, 0.55, 0.12), smoothstep(0.05, 0.7, l));
@@ -1323,7 +1335,7 @@ export function createWorld() {
   const later = loadVessel(vessel);
   // Cappy's hat lying in the dirt for the close-up
   const lostHat = cowboyHat("#efece2");
-  lostHat.rotation.set(0.35, 0.6, 0.15);
+  lostHat.rotation.set(0.06, 0.6, 0.04);
   scene.add(lostHat);
 
   // offscreen target for the grading pass
@@ -1334,7 +1346,7 @@ export function createWorld() {
       tScene: { value: rt.texture }, uRes: { value: new THREE.Vector2(16, 16) }, uTime: { value: 0 },
       uBg: { value: 0 }, uSkyTop: { value: new THREE.Color() }, uSkyBot: { value: new THREE.Color() }, uRayC: { value: new THREE.Vector2(0.5, 0.5) },
       uRed: { value: 0 }, uInvert: { value: 0 }, uPoster: { value: 0 }, uRot: { value: 0 }, uIrid: { value: 0 }, uBlur: { value: 0 },
-      uGlitch: { value: 0 }, uZig: { value: 0 }, uVig: { value: 0.5 }, uWarm: { value: 0 }, uDark: { value: 0 }, uFlash: { value: 0 }, uGreen: { value: 0 },
+      uGlitch: { value: 0 }, uZig: { value: 0 }, uVig: { value: 0.5 }, uWarm: { value: 0 }, uDark: { value: 0 }, uFlash: { value: 0 }, uGreen: { value: 0 }, uCopy: { value: 0 },
     },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: POST_FRAG,
@@ -1360,7 +1372,7 @@ export function createWorld() {
   }
 
   const v = new THREE.Vector3();
-  const DEF_GRADE = { bg: 0, skyTop: "#3d6fc4", skyBot: "#a9c7ea", rayC: [0.5, 0.5], red: 0, invert: 0, poster: 0, rot: 0, irid: 0, blur: 0, glitch: 0, zig: 0, vig: 0.5, warm: 0, dark: 0, flash: 0, green: 0 };
+  const DEF_GRADE = { bg: 0, skyTop: "#3d6fc4", skyBot: "#a9c7ea", rayC: [0.5, 0.5], red: 0, invert: 0, poster: 0, rot: 0, irid: 0, blur: 0, glitch: 0, zig: 0, vig: 0.5, warm: 0, dark: 0, flash: 0, green: 0, copy: 0 };
 
   return {
     canvas: renderer.domElement,
@@ -1392,7 +1404,8 @@ export function createWorld() {
         c.setFace(face);
       }
       lostHat.visible = !!s.hat;
-      if (s.hat) lostHat.position.set(...s.hat);
+      // the hat model's origin is at head height: drop it so the brim rests on the ground
+      if (s.hat) lostHat.position.set(s.hat[0], s.hat[1] - 1.2, s.hat[2]);
       const L = s.light || {};
       hemi.color.set(L.sky || "#ffffff");
       hemi.groundColor.set(L.ground || "#5a5048");
@@ -1416,11 +1429,11 @@ export function createWorld() {
       u.uSkyTop.value.set(G.skyTop).convertLinearToSRGB();
       u.uSkyBot.value.set(G.skyBot).convertLinearToSRGB();
       u.uRayC.value.set(G.rayC[0], G.rayC[1]);
-      for (const k of ["red", "invert", "poster", "rot", "irid", "glitch", "zig", "vig", "warm", "dark", "flash", "green"]) u[`u${k[0].toUpperCase()}${k.slice(1)}`].value = G[k];
+      for (const k of ["red", "invert", "poster", "rot", "irid", "glitch", "zig", "vig", "warm", "dark", "flash", "green", "copy"]) u[`u${k[0].toUpperCase()}${k.slice(1)}`].value = G[k];
       u.uBlur.value = G.blur * dpr;
       // compile only the effects this shot uses (one cached program per combination)
       const defs = { BG: G.bg };
-      for (const [k, name] of [["blur", "BLUR"], ["glitch", "GLITCH"], ["irid", "IRID"], ["zig", "ZIG"], ["rot", "ROT"], ["green", "GREEN"], ["invert", "INVERT"], ["poster", "POSTER"]]) {
+      for (const [k, name] of [["blur", "BLUR"], ["glitch", "GLITCH"], ["irid", "IRID"], ["zig", "ZIG"], ["rot", "ROT"], ["green", "GREEN"], ["copy", "COPY"], ["invert", "INVERT"], ["poster", "POSTER"]]) {
         if (G[k] > 0.001) defs[name] = 1;
       }
       const dk = JSON.stringify(defs);

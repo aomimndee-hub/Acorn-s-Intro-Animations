@@ -99,6 +99,7 @@ function current(list, t) {
 
 const TZ = -22; // Nosoi's trunk (see TREE_Z in world.js)
 const HERO = [0, 0, 30];
+const CAPPY_HEAD = [0.16, 0.6, 26.8]; // where Cappy's head lies in the chorus
 const NPC = [0, 0, 21];
 const SUNSET = { bg: 0, skyTop: "#4f5d9a", skyBot: "#f2a866", warm: 0.18, vig: 0.6 };
 const SUNSET_LIGHT = { sky: "#ffe6c8", ground: "#4a3524", hemi: 1.35, sun: "#ffd0a0", sunI: 1.9 };
@@ -353,23 +354,27 @@ const SHOTS = [
     // Cappy lies unconscious beside his hat, at the foot of the root steps
     show: { farm: 1 }, hat: [1.6, 0.2, 27.2], chars: { cappy: { pos: [-1.2, 0, 22.5], rotY: 0.3, pose: "out", noHat: true } },
     cam: [6.2 - lt * 0.3, 3.6, 25.5], look: [-0.2, 0.5, 24.6], fov: 50,
-    light: { hemi: 2, sunI: 2.4 }, fog: ["#200", 30, 200],
-    grade: { bg: 3, ...RED, poster: 4, vig: 0.9, invert: t > 56.15 && t < 56.5 ? 1 : 0 },
+    light: { hemi: 0.55, sunI: 2.2, sun: "#ffffff" }, fog: ["#200", 30, 200],
+    grade: { bg: 3, copy: 1, vig: 0.85, invert: t > 56.15 && t < 56.5 ? 1 : 0 },
+    sticker: { at: CAPPY_HEAD, size: 1.3, every: 0.42 },
   })],
   [57.5, 59.6, (t, lt) => ({
     show: { farm: 1 }, hat: [1.6, 0.2, 27.2], chars: { cappy: { pos: [-1.2, 0, 22.5], rotY: 0.3, pose: "out", noHat: true } },
     cam: [-2.4 + lt * 0.2, 1.5, 30.2], look: [0.6, 0.6, 26.9], fov: 42,
-    light: { hemi: 2, sunI: 2.4 }, grade: { bg: 3, ...RED, poster: 5, vig: 1.0 },
+    light: { hemi: 0.55, sunI: 2.2, sun: "#ffffff" }, grade: { bg: 3, copy: 1, vig: 0.9 },
+    sticker: { at: CAPPY_HEAD, size: 1.3, every: 0.42 },
   })],
   [59.6, 62.6, (t, lt) => ({
     show: { farm: 1 }, hat: [1.6, 0.2, 27.2], chars: { cappy: { pos: [-1.2, 0, 22.5], rotY: 0.3, pose: "out", noHat: true } },
     cam: [3.6 - lt * 0.3, 1.8, 31], look: [1.4, 0.4, 27.4], fov: 44,
-    light: { hemi: 2, sunI: 2.4 }, grade: { bg: 3, ...RED, poster: 5, vig: 1.0 },
+    light: { hemi: 0.55, sunI: 2.2, sun: "#ffffff" }, grade: { bg: 3, copy: 1, vig: 0.9 },
+    sticker: { screen: [0.15, 0.4], h: 0.32, every: 0.63 },
   })],
   [62.6, 64.6, (t, lt) => ({
     show: { farm: 1 }, hat: [1.6, 0.2, 27.2], chars: { cappy: { pos: [-1.2, 0, 22.5], rotY: 0.3, pose: "out", noHat: true } },
     cam: [-3, 2.6, 31.5], look: [0.4, 0.6, 25.5], fov: 50,
-    light: { hemi: 2, sunI: 2.4 }, grade: { bg: 3, ...RED, poster: 5, vig: 1.0, invert: beatPulse(t, 0.05) > 0.6 ? 1 : 0 },
+    light: { hemi: 0.55, sunI: 2.2, sun: "#ffffff" }, grade: { bg: 3, copy: 1, vig: 0.9, invert: beatPulse(t, 0.05) > 0.6 ? 1 : 0 },
+    sticker: { screen: [0.82, 0.22], h: 0.26, every: 0.32, stripes: true },
   })],
   [64.6, 67.6, (t, lt) => {
     // "how useful you'll turn out": seen from the side, the tree takes him, then he lifts his head
@@ -449,6 +454,8 @@ const SHOTS = [
       grade: red || close
         ? { bg: 0, skyTop: "#3a0000", skyBot: "#ff2a10", ...RED, poster: 3, vig: 0.9 }
         : { bg: 0, skyTop: "#5f95dd", skyBot: "#eaf3fb", vig: 0.5, blur: lunge * 1.5 },
+      seed: t >= 86.05 && t < 87.42,
+      nosoi: t < 86.9 || (t >= 87.0 && t < 87.45),
       maze: t >= 87.6 && t < 87.72,
       blue: t >= 87.72,
     };
@@ -798,6 +805,98 @@ function crashFlicker(t) {
   return false;
 }
 
+/**
+ * The SPREAD sticker: a white label with tall black letters slapped over the
+ * frame, jumping to a new tilt every few beats, sometimes striped and torn.
+ */
+function sticker(ctx, st, x, y, h, t, { every = 0.4, stripes = false } = {}) {
+  const k = Math.floor(t / every);
+  if (hash(k * 7) < 0.18) return; // now and then it drops out for a moment
+  const w = h * 0.95;
+  ctx.save();
+  ctx.translate(x + (hash(k * 3) - 0.5) * h * 0.1, y + (hash(k * 5) - 0.5) * h * 0.1);
+  ctx.rotate((hash(k * 11) - 0.5) * 0.25);
+  ctx.fillStyle = "#f4f4f2";
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.strokeStyle = "rgba(0,0,0,0.35)";
+  ctx.lineWidth = Math.max(1, h * 0.012);
+  ctx.strokeRect(-w / 2, -h / 2, w, h);
+  ctx.save();
+  ctx.scale(0.42, 1);
+  ctx.font = `700 ${h * 0.78}px Impact, "Arial Narrow", "Oswald", sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#0a0a0a";
+  ctx.fillText("SPREAD", 0, h * 0.04);
+  ctx.restore();
+  if (stripes) {
+    // the torn, striped copy from the reference
+    ctx.fillStyle = "rgba(170,20,20,0.85)";
+    for (let i = 0; i < 9; i++) if (hash(k * 13 + i) > 0.45) ctx.fillRect(-w / 2, -h / 2 + (i / 9) * h, w, h / 18);
+  }
+  ctx.restore();
+}
+
+/** SEED in tall black serif, stacked in shifted copies over the frame. */
+function seedText(ctx, st, t) {
+  const { W, H } = st;
+  const f = Math.floor(t * 15);
+  ctx.save();
+  ctx.fillStyle = "#050505";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  for (let i = 0; i < 5; i++) {
+    const size = H * (0.55 + hash(f * 3 + i) * 0.15);
+    ctx.save();
+    ctx.translate(W * (0.3 + (hash(f * 5 + i) - 0.5) * 0.12), H * (0.48 + (hash(f * 7 + i) - 0.5) * 0.18));
+    ctx.scale(0.5, 1);
+    ctx.globalAlpha = i === 0 ? 1 : 0.85;
+    ctx.font = `400 ${size}px "Times New Roman", Georgia, serif`;
+    ctx.fillText("SEED", 0, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** A Roblox name tag with a green health bar, and the mouse cursor. */
+function nosoiTag(ctx, st, x, y) {
+  const s = Math.max(11, st.H * 0.028);
+  ctx.save();
+  ctx.font = `500 ${s}px ${SANS}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  ctx.lineWidth = s * 0.2;
+  ctx.strokeStyle = "rgba(0,0,0,0.6)";
+  ctx.strokeText("nosoi", x, y);
+  ctx.fillStyle = "#fff";
+  ctx.fillText("nosoi", x, y);
+  ctx.fillStyle = "#1a1a1a";
+  ctx.fillRect(x - s * 1.6, y + s * 0.15, s * 3.2, s * 0.32);
+  ctx.fillStyle = "#9ed41f";
+  ctx.fillRect(x - s * 1.6, y + s * 0.15, s * 3.2, s * 0.32);
+  ctx.restore();
+}
+function cursor(ctx, st, x, y) {
+  const s = Math.max(14, st.H * 0.05);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, s);
+  ctx.lineTo(s * 0.28, s * 0.74);
+  ctx.lineTo(s * 0.5, s * 1.12);
+  ctx.lineTo(s * 0.64, s * 1.05);
+  ctx.lineTo(s * 0.43, s * 0.68);
+  ctx.lineTo(s * 0.75, s * 0.68);
+  ctx.closePath();
+  ctx.fillStyle = "#fff";
+  ctx.fill();
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = Math.max(1, s * 0.06);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Black squares eating a face: cells of a grid over the head, filling in one by one. */
 function faceBlocks(ctx, st, world, pos, k, t) {
   if (k <= 0.01) return;
@@ -988,6 +1087,23 @@ export function render(ctx, st, t) {
       }
     }
     if (shot.hero?.faceBlock) faceBlocks(ctx, st, world, shot.hero.pos, shot.hero.faceBlock, t);
+    if (shot.sticker) {
+      const S = shot.sticker;
+      if (S.at) {
+        const a = world.project(S.at, W, H);
+        const b = world.project([S.at[0], S.at[1] + S.size, S.at[2]], W, H);
+        if (!a.behind) sticker(ctx, st, a.x, a.y, Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), t, S);
+      } else sticker(ctx, st, W * S.screen[0], H * S.screen[1], H * S.h, t, S);
+    }
+    if (shot.nosoi && chars.noob && !chars.noob.hidden && !called) {
+      const n = chars.noob;
+      const top = world.project([n.pos[0], n.pos[1] + 5.9, n.pos[2] + Math.sin(n.rotX || 0) * 4], W, H);
+      if (!top.behind) {
+        nosoiTag(ctx, st, top.x, top.y);
+        cursor(ctx, st, top.x + W * 0.03 + Math.sin(t * 2.3) * W * 0.01, top.y + H * 0.14 + Math.cos(t * 1.7) * H * 0.01);
+      }
+    }
+    if (shot.seed) seedText(ctx, st, t);
   }
   if (shot.maze) maze(ctx, st, t);
   if (shot.blue) {
