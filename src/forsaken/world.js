@@ -944,45 +944,79 @@ function farm() {
 }
 const lerpN = (a, b, k) => a + (b - a) * k;
 
-/** The seed of Nosoi: a voxel ball of dark red cubes held in a cage of branches. */
+/**
+ * The heart of Nosoi, as in the storyboard: thin dark-red slabs stacked into a
+ * rounded heart, a few small vessels on top and a pale plank driven into it,
+ * caged by thin bent planks curling around it and a few thick beams.
+ */
 function core() {
   const g = new THREE.Group();
   const r = rand(3);
-  const cubes = [];
-  const R = 5;
-  for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) for (let z = -R; z <= R; z++) {
-    const d = Math.hypot(x, y * 1.15, z);
-    if (d <= R && d > R - 1.6) cubes.push([x, y, z]);
+  const heart = new THREE.Group();
+  const reds = ["#5a0d14", "#661019", "#70141c", "#4e0b11"];
+  const N = 13;
+  for (let i = 0; i < N; i++) {
+    const k = i / (N - 1); // 0 bottom .. 1 top
+    const y = -5.2 + k * 10.4;
+    // fuller in the upper middle, narrowing to a point at the bottom
+    const w = 7.4 * Math.sin(Math.PI * Math.min(1, 0.08 + k * 1.02)) ** 0.8 * (0.55 + 0.45 * Math.min(1, k * 1.6));
+    const d = w * 0.82;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1.2, w), 0.74, Math.max(1, d)), lambert(reds[i % reds.length]));
+    slab.position.set((r() - 0.5) * 0.35, y, (r() - 0.5) * 0.3);
+    slab.rotation.y = (r() - 0.5) * 0.08;
+    heart.add(slab);
   }
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.96, 0.96, 0.96), lambert("#fff"), cubes.length);
-  const m = new THREE.Matrix4();
-  const reds = ["#7a1016", "#5e0b10", "#8c1a1f", "#4a080c"].map((c) => new THREE.Color(c));
-  cubes.forEach(([x, y, z], i) => {
-    m.makeTranslation(x, y, z);
-    mesh.setMatrixAt(i, m);
-    mesh.setColorAt(i, reds[Math.floor(r() * reds.length)]);
-  });
-  g.add(mesh);
-  const bark = lambert("#5a3522");
-  for (let i = 0; i < 46; i++) {
-    const len = 6 + r() * 14;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.9 + r() * 0.8, len, 0.9 + r() * 0.8), bark);
-    const a = r() * TAU;
-    const e = (r() - 0.5) * 2.4;
-    const d = 6 + r() * 5;
-    b.position.set(Math.cos(a) * Math.cos(e) * d, Math.sin(e) * d, Math.sin(a) * Math.cos(e) * d);
-    b.rotation.set(r() * TAU, r() * TAU, r() * TAU);
+  // vessels on top and the pale plank driven in
+  for (const [x, y, z, sx, sy, sz, rz] of [[-0.6, 5.6, 0.2, 1.0, 1.6, 1.0, 0.2], [0.7, 5.9, -0.3, 0.8, 2.0, 0.8, -0.25], [0.1, 5.3, 0.9, 1.4, 0.9, 0.9, 0.1], [-1.3, 5.0, -0.6, 0.9, 1.2, 0.9, 0.5]]) {
+    const v = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), lambert("#7a121b"));
+    v.position.set(x, y, z);
+    v.rotation.z = rz;
+    heart.add(v);
+  }
+  const plank = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, 1.0), lambert("#c7a2a0"));
+  plank.position.set(1.6, 4.6, 1.8);
+  plank.rotation.set(0.3, -0.4, 0.55);
+  heart.add(plank);
+  g.add(heart);
+  // the cage: thin planks bent into arcs around the heart
+  const barks = ["#8a5636", "#9a623e", "#7a4a2e", "#a86c44"].map((c) => lambert(c));
+  for (let a = 0; a < 18; a++) {
+    const R = 7.5 + r() * 6;
+    const tilt = new THREE.Euler(r() * Math.PI, r() * Math.PI * 2, r() * Math.PI);
+    const q = new THREE.Quaternion().setFromEuler(tilt);
+    const start = r() * Math.PI * 2;
+    const span = 1.2 + r() * 1.8;
+    const segs = 5 + Math.floor(r() * 6);
+    const w = 0.35 + r() * 0.45;
+    const m = barks[a % barks.length];
+    for (let k = 0; k < segs; k++) {
+      const t0 = start + (span * k) / segs;
+      const t1 = start + (span * (k + 1)) / segs;
+      const p0 = new THREE.Vector3(Math.cos(t0) * R, Math.sin(t0) * R, 0).applyQuaternion(q);
+      const p1 = new THREE.Vector3(Math.cos(t1) * R, Math.sin(t1) * R, 0).applyQuaternion(q);
+      const len = p0.distanceTo(p1) * 1.08;
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(w, len, w * 1.4), m);
+      seg.position.copy(p0).add(p1).multiplyScalar(0.5);
+      seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize());
+      g.add(seg);
+    }
+  }
+  // a few thick beams reaching in from the dark
+  for (const [x, y, z, rx, rz] of [[-11, 2, -3, 0.2, 1.1], [10, 6, -5, -0.3, -0.9], [8, -7, -2, 0.4, 0.7], [-9, 8, -6, 0.1, -0.5]]) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(2.4, 16, 2.4), barks[2]);
+    b.position.set(x, y, z);
+    b.rotation.set(rx, 0, rz);
     g.add(b);
   }
-  // a few loose shingles, like the pale strips in the storyboard
-  for (let i = 0; i < 8; i++) {
-    const s = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.2, 0.7), lambert("#c9b8a8"));
-    const a = r() * TAU;
-    s.position.set(Math.cos(a) * 7.5, (r() - 0.5) * 9, Math.sin(a) * 7.5);
-    s.rotation.set(r(), r() * TAU, r());
-    g.add(s);
+  // loose pale strips
+  for (let i = 0; i < 10; i++) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.2, 0.55), lambert("#c9a28a"));
+    const a = r() * Math.PI * 2;
+    st.position.set(Math.cos(a) * (7 + r() * 5), (r() - 0.5) * 12, Math.sin(a) * 5 - 2);
+    st.rotation.set(r(), r() * Math.PI * 2, r());
+    g.add(st);
   }
-  g.userData.ball = mesh;
+  g.userData.ball = heart;
   return g;
 }
 
@@ -1341,7 +1375,7 @@ export function createWorld() {
       setSize(W, H, dpr);
       for (const [k, g] of Object.entries(groups)) g.visible = !!s.show?.[k];
       if (groups.core.visible) {
-        groups.core.rotation.y = t * 0.25;
+        groups.core.rotation.y = Math.sin(t * 0.3) * 0.12;
         groups.core.userData.ball.scale.setScalar(1 + (s.coreBeat || 0) * 0.08);
       }
       for (const [k, c] of Object.entries(chars)) {

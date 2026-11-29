@@ -35,22 +35,8 @@ const SANS = '"Inter", system-ui, sans-serif';
 
 // ---- lyrics (as sung in the cut) --------------------------------------------------------------
 // [start, text, style]; each line holds until the next line of the same group starts.
-const DIALOGUE = [
-  [0.2, 1.9, "What is your name?"],
-  [3.6, 6.3, "Where do you come from?"],
-  [6.6, 10.3, "And... Where exactly are those"],
-  [10.3, 12.4, "Buildings we made?"],
-  [12.6, 16.4, "How did you even end up here?"],
-  [16.6, 17.6, "What does that mean?"],
-  [17.6, 19.5, "Yeah- What even are you?"],
-  [19.6, 20.6, "Guess it doesn't wanna"],
-  [20.6, 22.4, "Respond to that..?"],
-  [22.6, 23.5, "Why"],
-  [23.5, 26.0, "Why are you inside our"],
-];
+const DIALOGUE = [];  // the opening plays without subtitles
 const FLASH_WORDS = [
-  [1.6, 2.6, "NOSOI"],
-  [5.5, 6.5, "ROOTS"],
   [25.95, 26.75, "SPREAD"],
 ];
 const VERSE = [
@@ -126,7 +112,7 @@ const handheld = (t, amp) => [sn(t * 0.9, 11) * amp, sn(t * 0.8, 23) * amp];
 
 // The run: Rochas starts at z = 58, pushes off at RUN0, and sprints up the root
 // steps to the platform in front of the trunk (ground heights from the model).
-const RUN0 = 7.9;
+const RUN0 = 6.3;
 const ROOT_STEPS = [[22, 0], [19, 1], [15, 2], [9, 3], [7, 4], [5, 5.2]];
 function groundY(z) {
   for (const [z0, y] of ROOT_STEPS.slice().reverse()) if (z <= z0) return y;
@@ -143,11 +129,8 @@ function groundYSoft(z) {
   return y;
 }
 function heroZ(t) {
-  if (t < RUN0) return 58;
-  if (t < 11.5) {
-    const d = t < RUN0 + 0.4 ? (13 * (t - RUN0) ** 2) / 0.8 : 2.6 + 13 * (t - RUN0 - 0.4);
-    return 58 - d;
-  }
+  // already at full speed when we cut to him at 6.6 s
+  if (t < 11.5) return 13.8 + 13 * (11.5 - t);
   const k = prog(t, 11.5, 13.0);
   return lerp(13.8, -3.2, 1 - (1 - k) * (1 - k));
 }
@@ -191,25 +174,24 @@ function glitchAt(t) {
 
 /** Every shot returns what the 3D world needs; `hero` and `player` say who stands where. */
 const SHOTS = [
-  // ---- dialogue --------------------------------------------------------------------------------
+  // ---- the heart --------------------------------------------------------------------------------
   [0, 6.6, (t, lt) => ({
     show: { core: 1 },
-    cam: [Math.sin(lt * 0.18) * 17, 3 + Math.sin(lt * 0.3) * 2, Math.cos(lt * 0.18) * 17 - lt * 0.5],
-    look: [0, 0, 0], fov: 46, coreBeat: Math.exp(-((lt % 1.6) / 0.25)),
-    light: { sky: "#ffb09a", ground: "#301010", hemi: 1.5, sun: "#ffc0a0", sunI: 1.8 },
-    fog: ["#000", 22, 70],
-    grade: { bg: 3, vig: 1.0, dark: 0.5 * (1 - smooth(lt, 0, 1.2)) + 0.3 * smooth(lt, 5.6, 6.6), blur: lt < 1 ? 2 : 0 },
+    cam: [2.2 + sn(lt * 0.15) * 1.2, 1.2 + sn(lt * 0.12, 2) * 0.6, 21 - lt * 0.35], look: [2.6, 0.6, 0], fov: 46, roll: sn(lt * 0.1, 3) * 0.03,
+    coreBeat: Math.exp(-((lt % 1.6) / 0.25)),
+    light: { sky: "#ffc8a8", ground: "#2a1208", hemi: 1.1, sun: "#ffd2b0", sunI: 1.3 },
+    fog: ["#000", 24, 60],
+    grade: { bg: 3, vig: 1.1, dark: 0.25 + 0.45 * (1 - smooth(lt, 0, 1.4)) + 0.3 * smooth(lt, 5.8, 6.6) },
   })],
   // ---- the run to the tree (third person), then first person at its roots -------------------
   [6.6, 8.2, (t, lt) => {
+    // cut straight into the run: the camera chases close over his right shoulder
     const z = heroZ(t);
-    const crouch = prog(t, 7.45, 7.9);
-    const go = prog(t, 7.9, 8.15);
-    const [hx, hy] = handheld(t, 0.12);
+    const [hx, hy] = handheld(t, 0.18);
     return {
       show: { farm: 1 },
-      hero: go > 0 ? { pos: [0, groundY(z), z], rotY: Math.PI, pose: "crouch", to: "run", blend: go, pt: t - RUN0 } : { pos: [0, 0, z], rotY: Math.PI, pose: "idle", to: "crouch", blend: crouch, face: "worried" },
-      cam: [1.7 + hx, 5.5 + hy, z + 4.6 - easeInOut(prog(t, 6.6, 8.2)) * 0.8], look: [-0.4, 6.5, TZ], fov: 52,
+      hero: { pos: [0, groundY(z), z], rotY: Math.PI, pose: "run", pt: t - RUN0, face: "worried" },
+      cam: [1.9 + hx, 5.3 + hy + runBob(t) * 0.25, z + 4.4 + lt * 0.4], look: [-0.4, 6.5, TZ], fov: 54, roll: Math.sin((t - RUN0) * Math.PI * 2 * 1.45) * 0.02,
       light: { hemi: 1.5, sunI: 2.2 }, fog: ["#bcd3ea", 150, 600],
       grade: { bg: 0, skyTop: "#5f95dd", skyBot: "#dfeefa", vig: 0.5 },
     };
@@ -487,7 +469,7 @@ const textCache = new Map();
  * Tall red serif text with a soft glow. The glow (shadowBlur) is slow, so each
  * phrase is drawn once into its own canvas and reused every frame.
  */
-function condensed(ctx, str, x, y, size, { color = "#e0141c", alpha = 1, glow = 0.8, squeeze = 0.62, align = "center" } = {}) {
+function condensed(ctx, str, x, y, size, { color = "#e00000", alpha = 1, glow = 0.8, squeeze = 0.62, align = "center" } = {}) {
   const px = Math.max(8, Math.round(size / 4) * 4);
   const key = `${str}|${px}|${color}|${glow}|${squeeze}`;
   let c = textCache.get(key);
@@ -505,13 +487,9 @@ function condensed(ctx, str, x, y, size, { color = "#e0141c", alpha = 1, glow = 
     x2.scale(squeeze, 1);
     x2.font = `700 ${px}px ${SERIF}`;
     x2.textBaseline = "middle";
-    x2.shadowColor = `rgba(255,20,30,${glow})`;
-    x2.shadowBlur = px * 0.25;
+    // flat red, no glow: like an old YouTube lyric video
     x2.fillStyle = color;
     x2.fillText(str, 0, 0);
-    x2.shadowBlur = 0;
-    x2.globalAlpha = 0.35;
-    x2.fillText(str, px * 0.03, px * 0.02);
     if (textCache.size > 120) textCache.clear();
     textCache.set(key, c);
   }
@@ -656,7 +634,7 @@ function words(ctx, st, t, shot) {
     const h = rows.length * size * 0.95 + size * 0.5;
     ctx.fillStyle = "rgba(60,40,30,0.55)";
     ctx.fillRect(W / 2 - w / 2, H * 0.12, w, h);
-    for (let i = 0; i < n; i++) condensed(ctx, rows[i], W / 2, H * 0.12 + size * 0.7 + i * size * 0.95, size, { color: "#c4141a", glow: 0.4 });
+    for (let i = 0; i < n; i++) condensed(ctx, rows[i], W / 2, H * 0.12 + size * 0.7 + i * size * 0.95, size, { color: "#d00000" });
   }
   // the last lines: one centred phrase, big
   const f = current(FINAL_LINES, t);
@@ -753,34 +731,71 @@ function remember(st, cv) {
  */
 function echoes(ctx, st, cv, t, g) {
   const { W, H } = st;
-  const f = Math.floor(t * 24);
+  const f = Math.floor(t * 20); // blocks jump to new places a few times per beat
   const past = (back) => (st.hn > back ? st.hist[(st.hi - 1 - back + st.hist.length * 2) % st.hist.length] : cv);
+  const opening = t < 26.7;
+  const sx = cv.width / W;
+  const sy = cv.height / H;
   ctx.save();
-  // stutter: some frames simply repeat an older frame underneath everything
-  if (hash(f * 41) > 0.45) {
-    ctx.globalAlpha = 1;
-    ctx.drawImage(past(3 + Math.floor(hash(f * 43) * 4)), 0, 0, W, H);
+  // stutter: the frame freezes on an older one now and then
+  if (!opening && hash(f * 41) > 0.55) ctx.drawImage(past(3 + Math.floor(hash(f * 43) * 4)), 0, 0, W, H);
+  // blocks of the picture shoved aside, opaque; sometimes a staircase of the same block
+  const blocks = opening ? 1 + Math.floor(hash(f * 5) * 2) : 2 + Math.floor(hash(f * 5) * 3);
+  for (let b = 0; b < blocks; b++) {
+    const bw = W * (0.25 + hash(f * 7 + b) * 0.6);
+    const bh = H * (0.12 + hash(f * 11 + b) * 0.45);
+    const x = hash(f * 13 + b) * (W - bw);
+    const y = hash(f * 17 + b) * (H - bh);
+    const reach = opening ? 0.05 : 0.14;
+    const dx = (hash(f * 19 + b) - 0.5) * W * reach * 2;
+    const dy = (hash(f * 23 + b) - 0.5) * H * reach;
+    const src = hash(f * 29 + b) > 0.5 ? cv : past(2);
+    const steps = !opening && hash(f * 31 + b) > 0.6 ? 3 : 1;
+    for (let k = 1; k <= steps; k++) {
+      ctx.drawImage(src, x * sx, y * sy, bw * sx, bh * sy, x + (dx * k) / steps, y + (dy * k) / steps, bw, bh);
+    }
   }
-  // copies of this and earlier frames stacked on top, each shifted and scaled
-  const layers = [past(1), past(3), past(5), past(7), cv, cv];
-  layers.forEach((img, i) => {
-    const k = 1 + (0.03 + hash(f * 7 + i) * 0.12) * (i % 3 === 2 ? -0.6 : 1);
-    const dx = (hash(f * 13 + i * 3) - 0.5) * W * 0.14;
-    const dy = (hash(f * 17 + i * 5) - 0.5) * H * 0.08;
-    ctx.globalAlpha = (0.45 + 0.3 * hash(f + i)) * g;
-    ctx.globalCompositeOperation = hash(f * 3 + i) > 0.94 ? "difference" : "source-over";
-    ctx.drawImage(img, (W - W * k) / 2 + dx, (H - H * k) / 2 + dy, W * k, H * k);
-  });
-  // torn horizontal strips
-  ctx.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = g;
-  for (let i = 0; i < 7; i++) {
-    const y = hash(f * 19 + i) * H;
-    const h = H * (0.01 + hash(f * 23 + i) * 0.06);
-    const dx = (hash(f * 29 + i) - 0.5) * W * 0.25;
-    ctx.drawImage(cv, 0, (y / H) * cv.height, cv.width, Math.max(1, (h / H) * cv.height), dx, y, W, h);
+  // a few thin torn lines
+  for (let i = 0; i < (opening ? 2 : 5); i++) {
+    const y = hash(f * 37 + i) * H;
+    const h = H * (0.006 + hash(f * 39 + i) * 0.03);
+    ctx.drawImage(cv, 0, y * sy, cv.width, Math.max(1, h * sy), (hash(f * 47 + i) - 0.5) * W * 0.3, y, W, h);
   }
   ctx.restore();
+}
+
+// the strongest glitch sounds flicker to a crash screen, frame by frame
+const CRASH = [
+  "A fatal exception has occurred in NOSOI.EXE and the system has been halted",
+  "to stop it from spreading any further.",
+  "",
+  "If this is the first time you have seen this screen, close your eyes.",
+  "If this screen appears again, it already knows your name.",
+  "",
+  "Check that every root is properly planted. If this is a new install,",
+  "ask your father which seed was used.",
+  "",
+  "If problems continue, wipe your tears and give them to the tree.",
+  "",
+  "Technical information:",
+  "*** STOP: 0x0000N050 (0x00000313, 0xROCHAS, 0x0000CAPP, 0xSPREAD)",
+];
+function crashScreen(ctx, st) {
+  const { W, H } = st;
+  ctx.fillStyle = "#0000a8";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#f2f2f2";
+  const size = Math.max(9, H * 0.03);
+  ctx.font = `${size}px "Lucida Console", "Courier New", monospace`;
+  ctx.textBaseline = "top";
+  CRASH.forEach((l, i) => ctx.fillText(l, W * 0.03, H * 0.06 + i * size * 1.35));
+}
+function crashFlicker(t) {
+  for (const [a, d] of GLITCHES) {
+    if (d < 0.15 || t < a || t >= a + Math.max(d, 0.3) + 0.2) continue;
+    return Math.floor(t * 30) % 2 === 0;
+  }
+  return false;
 }
 
 /** Black squares eating a face: cells of a grid over the head, filling in one by one. */
@@ -929,7 +944,7 @@ export function render(ctx, st, t) {
   const g = Math.max(glitchAt(t), shot.forceGlitch || 0);
   s3.grade = { ...(shot.grade || {}) };
   if (g > 0) {
-    s3.grade.glitch = Math.max(s3.grade.glitch || 0, 0.9);
+    s3.grade.glitch = Math.max(s3.grade.glitch || 0, t < 6.6 ? 0.25 : t < 26.7 ? 0.5 : 0.9);
     if (shot.flashRed && glitchHit(t)) {
       s3.grade.red = 1;
       s3.grade.poster = s3.grade.poster || 4;
@@ -952,6 +967,7 @@ export function render(ctx, st, t) {
     ctx.drawImage(cv, -4, -4, W + 8, H + 8);
     ctx.restore();
     if (g > 0) echoes(ctx, st, cv, t, g);
+    if (t >= 6.6 && crashFlicker(t)) crashScreen(ctx, st);
     remember(st, cv);
     // the token stands where the hidden avatar would be
     if (playerSpot) {
