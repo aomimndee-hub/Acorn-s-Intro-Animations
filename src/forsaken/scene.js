@@ -301,11 +301,16 @@ const SHOTS = [
       grade: { ...SUNSET, warm: 0.4, dark: smooth(t, 25.2, 25.95) * 0.4, vig: 0.9 }, flashRed: 1,
     };
   }],
-  [25.95, 26.75, (t, lt) => ({
-    show: { farm: 1 }, chars: { noob: { pos: [0.5, 5.2, -4.6], rotY: 0, pose: "stand", face: "grin" } },
-    cam: [0.6, 9.8, -1.4 - lt * 0.9], look: [0.5, 9.75, -4.6], fov: 44, roll: (hash(Math.floor(t * 30)) - 0.5) * 0.06,
-    light: SUNSET_LIGHT, grade: { ...SUNSET, red: 0.7, invert: lt < 0.12 ? 1 : 0, glitch: 0.8, poster: 5 },
-  })],
+  [25.95, 26.75, (t, lt) => {
+    // SPREAD: the vessel figure (the NPC taken by the tree) right in our face
+    const P = [0.5, 5.2, -4.6];
+    const face = [P[0] - 0.08, P[1] + 3.63, P[2] + 0.66];
+    return {
+      show: { farm: 1, figure: 1 }, figurePos: P,
+      cam: [face[0] + 0.8, face[1] - 0.4, face[2] + 6.2 - lt * 2.2], look: [face[0], face[1] - 0.9, face[2]], fov: 50, roll: (hash(Math.floor(t * 30)) - 0.5) * 0.06,
+      light: SUNSET_LIGHT, grade: { ...SUNSET, red: 0.7, invert: lt < 0.12 ? 1 : 0, glitch: 0.8, poster: 5 },
+    };
+  }],
   // ---- verse: red and white, posterized -------------------------------------------------------
   [26.75, 36.9, (t, lt) => {
     const a = Math.floor(lt / (BEAT * 4)); // a new angle every bar

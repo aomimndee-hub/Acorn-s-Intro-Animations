@@ -460,6 +460,34 @@ function loadVessel(ch) {
   });
 }
 
+/**
+ * The vessel figure (built in Tinkercad): Rochas313 grown into the tree, roots
+ * for legs. Flat colours, as the model was made. Loaded in the background.
+ */
+function loadFigure(parent) {
+  const colours = {
+    color_4634441: "#46b749", color_11107152: "#a97b50", color_16768282: "#ffdd1a",
+    color_2829873: "#2b2e31", color_3888547: "#3b55a3", color_1206582: "#126936",
+  };
+  return new Promise((resolve) => {
+    new OBJLoader().load(
+      `${BASE}forsaken/vessel-figure.obj`,
+      (obj) => {
+        obj.traverse((o) => {
+          if (!o.isMesh) return;
+          const m = Array.isArray(o.material) ? o.material[0] : o.material;
+          o.material = lambert(colours[m.name] || "#a97b50");
+          o.geometry.computeVertexNormals();
+        });
+        parent.add(obj);
+        resolve();
+      },
+      undefined,
+      () => resolve(),
+    );
+  });
+}
+
 /** Rochas's cap: green and white panels with ROCHAS across the front, a black brim. */
 function rochasCap() {
   const g = new THREE.Group();
@@ -1315,7 +1343,7 @@ export function createWorld() {
   scene.add(back);
   scene.fog = new THREE.Fog("#c98b5a", 120, 520);
 
-  const groups = { farm: mergeStatic(farm()), core: core(), forest: mergeStatic(deadForest()), heads: mergeStatic(headField()) };
+  const groups = { figure: new THREE.Group(), farm: mergeStatic(farm()), core: core(), forest: mergeStatic(deadForest()), heads: mergeStatic(headField()) };
   for (const g of Object.values(groups)) scene.add(g);
   pending.push(loadNosoi(groups.farm));
 
@@ -1332,7 +1360,7 @@ export function createWorld() {
   // the real avatars, exported from Roblox Studio
   pending.push(loadAvatar(rochas, "rochas.obj", "rochas.png"), loadAvatar(cappy, "cappy.obj", "cappy.png"));
   // the infected Rochas is only needed a minute in, so it loads in the background
-  const later = loadVessel(vessel);
+  const later = Promise.all([loadVessel(vessel), loadFigure(groups.figure)]);
   // Cappy's hat lying in the dirt for the close-up
   const lostHat = cowboyHat("#efece2");
   lostHat.rotation.set(0.06, 0.6, 0.04);
@@ -1386,6 +1414,7 @@ export function createWorld() {
     render(W, H, dpr, t, s) {
       setSize(W, H, dpr);
       for (const [k, g] of Object.entries(groups)) g.visible = !!s.show?.[k];
+      if (s.figurePos) groups.figure.position.set(...s.figurePos);
       if (groups.core.visible) {
         groups.core.rotation.y = Math.sin(t * 0.3) * 0.12;
         groups.core.userData.ball.scale.setScalar(1 + (s.coreBeat || 0) * 0.08);
