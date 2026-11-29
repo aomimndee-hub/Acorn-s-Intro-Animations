@@ -397,6 +397,69 @@ function loadAvatar(ch, file, atlas) {
   });
 }
 
+/**
+ * Rochas313 taken by Nosoi (exported from Roblox Studio): wood splitting his
+ * face around a black void, a wooden arm of roots and spikes, claws on the
+ * other hand, bark growing over the body. Rigged on the same pivots as the
+ * other avatars so it can move.
+ */
+function loadVessel(ch) {
+  return new Promise((resolve) => {
+    const tex = (f, srgb = true) => {
+      const t = loader.load(`${BASE}forsaken/${f}`);
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      return t;
+    };
+    const mats = {
+      Rochas1Mtl: new THREE.MeshLambertMaterial({ map: tex("vessel.png"), alphaTest: 0.5 }),
+      Facewood1Mtl: new THREE.MeshLambertMaterial({ map: tex("vessel-wood.jpg"), color: "#c58a6a", side: THREE.DoubleSide }),
+      Head1Mtl: new THREE.MeshLambertMaterial({ color: "#f5c63a" }),
+      Void1Mtl: new THREE.MeshBasicMaterial({ color: "#000" }),
+      Handle1Mtl: new THREE.MeshLambertMaterial({ map: tex("vessel-cap.png"), alphaTest: 0.5 }),
+      Cube0011Mtl: new THREE.MeshLambertMaterial({ map: tex("vessel-cube.png"), alphaTest: 0.5 }),
+    };
+    new OBJLoader().load(
+      `${BASE}forsaken/vessel.obj`,
+      (obj) => {
+        const flip = new THREE.Matrix4().makeRotationY(Math.PI).premultiply(new THREE.Matrix4().makeTranslation(0, 3, 0));
+        for (const p of [ch.lArm, ch.rArm, ch.lLeg, ch.rLeg]) p.clear();
+        ch.body.remove(ch.torsoMesh);
+        ch.neck.remove(ch.headMesh);
+        if (ch.hatMesh) ch.neck.remove(ch.hatMesh);
+        ch.faceMat.opacity = 0;
+        obj.traverse((o) => {
+          if (!o.isMesh) return;
+          const name = o.name;
+          const mname = (Array.isArray(o.material) ? o.material[0] : o.material).name;
+          const mat = mats[mname] || mats.Facewood1Mtl;
+          const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry).clone();
+          g.applyMatrix4(flip);
+          g.computeBoundingBox();
+          const bb = g.boundingBox;
+          const cx = (bb.min.x + bb.max.x) / 2;
+          const cy = (bb.min.y + bb.max.y) / 2;
+          const box = /^Rochas\d$/.test(name);
+          let pivot;
+          if (/^(Head1|Facewood1|Void1|Handle1)$/.test(name)) pivot = ch.neck;
+          else if (name === "Rochas4" || name === "Bodytree1") pivot = ch.body;
+          else if (box && cy < 2) pivot = cx > 0 ? ch.rLeg : ch.lLeg;
+          else pivot = cx > 0 ? ch.rArm : ch.lArm; // the clawed arm, or the wooden one
+          const local = g.translate(-pivot.position.x, -pivot.position.y, -pivot.position.z);
+          let geo = local;
+          if (box && local.attributes.uv) geo = roundedFromPart(local, pivot === ch.body ? 0.14 : 0.18);
+          else geo.computeVertexNormals();
+          pivot.add(new THREE.Mesh(geo, mat));
+        });
+        ch.imported = true;
+        resolve();
+      },
+      undefined,
+      () => resolve(),
+    );
+  });
+}
+
 /** Rochas's cap: green and white panels with ROCHAS across the front, a black brim. */
 function rochasCap() {
   const g = new THREE.Group();
@@ -1215,10 +1278,15 @@ export function createWorld() {
   });
   const cappy = makeCharacter({ skin: "#f5cd30", torso: "#f2f2ee", torsoFront: shirtTex(), arms: "#f2f2ee", legs: "#1e1e1e", face: "epic", hat: cowboyHat() });
   const noob = makeCharacter({ skin: "#f8d41c", torso: "#2f4a92", arms: "#f8d41c", legs: "#3a9a42", face: "noob", blocky: true });
-  const chars = { rochas, cappy, noob };
+  const vessel = makeCharacter({
+    skin: "#f5cd30", torso: "#2f8a3a", torsoFront: imageTex("jacket.png"), arms: "#2f8a3a", legs: "#1a1a1a", face: "rochas", hat: rochasCap(),
+  });
+  const chars = { rochas, cappy, noob, vessel };
   for (const c of Object.values(chars)) scene.add(c.root);
   // the real avatars, exported from Roblox Studio
   pending.push(loadAvatar(rochas, "rochas.obj", "rochas.png"), loadAvatar(cappy, "cappy.obj", "cappy.png"));
+  // the infected Rochas is only needed a minute in, so it loads in the background
+  const later = loadVessel(vessel);
   // Cappy's hat lying in the dirt for the close-up
   const lostHat = cowboyHat("#efece2");
   lostHat.rotation.set(0.35, 0.6, 0.15);
@@ -1264,6 +1332,7 @@ export function createWorld() {
     canvas: renderer.domElement,
     chars,
     ready: Promise.all(pending),
+    later,
     /**
      * Draws one frame. `s` is the shot: camera, which groups show, character
      * placements and poses, lights, fog, and the grade.

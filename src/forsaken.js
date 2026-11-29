@@ -194,14 +194,15 @@ function frame() {
 
 async function begin() {
   gate.hidden = true;
-  audio.currentTime = 0;
+  const from = Math.max(0, Number(params.get("from")) || 0);
+  audio.currentTime = from;
   try {
     await audio.play();
     audioOk = true;
   } catch {
     audioOk = false;
   }
-  anchorTime = performance.now();
+  anchorTime = performance.now() - from * 1000;
   requestAnimationFrame(frame);
 }
 
@@ -239,6 +240,7 @@ async function boot() {
 
   if (params.has("seek")) {
     state.still = true;
+    if (state.world?.later) await state.world.later;
     gate.hidden = true;
     skip.hidden = true;
     render(ctx, state, Number(params.get("seek")) || 0);

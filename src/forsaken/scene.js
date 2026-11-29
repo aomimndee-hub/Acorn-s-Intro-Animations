@@ -167,10 +167,23 @@ const GLITCHES = [
   [30.15, 0.11], [30.46, 0.13], [32.27, 0.19], [34.19, 0.1], [35.92, 0.1], [36.59, 0.1], [36.92, 0.05], [37.84, 0.09], [38.42, 0.09],
   [39.23, 0.19], [40.1, 0.13], [40.64, 0.08], [40.91, 0.19], [41.87, 0.09], [43.07, 0.08], [44.87, 0.05],
 ];
+/** True while the current lyric line (dialogue or verse) has a glitch sound inside it. */
+function glitchyLine(t) {
+  const hit = (a, b) => GLITCHES.some(([g]) => g >= a - 0.1 && g < b);
+  for (const [a, b] of DIALOGUE) if (t >= a && t < b) return hit(a, b);
+  const v = current(VERSE, t);
+  return v && v.v ? hit(v.t0, v.t1) : false;
+}
+
+/** True only at the hit of each glitch sound (for the red flash). */
+function glitchHit(t) {
+  return GLITCHES.some(([a, d]) => t >= a - 0.02 && t < a + Math.max(d, 0.08) + 0.06);
+}
+
 /** 0..1 while a glitch sound plays (with a short tail), flickering frame to frame. */
 function glitchAt(t) {
   for (const [a, d] of GLITCHES) {
-    const end = a + Math.max(d, 0.2) + 0.15;
+    const end = a + Math.max(d, 0.3) + 0.25;
     if (t >= a - 0.02 && t < end) return 0.8 + 0.2 * hash(Math.floor(t * 40));
   }
   return 0;
@@ -376,11 +389,24 @@ const SHOTS = [
     cam: [-3, 2.6, 31.5], look: [0.4, 0.6, 25.5], fov: 50,
     light: { hemi: 2, sunI: 2.4 }, grade: { bg: 3, ...RED, poster: 5, vig: 1.0, invert: beatPulse(t, 0.05) > 0.6 ? 1 : 0 },
   })],
-  [64.6, 67.6, (t, lt) => ({
-    show: { farm: 1 }, hero: { pos: HERO, rotY: Math.PI + lt * 0.8, pose: "reach", face: "grin" },
-    cam: [Math.sin(lt * 1.4) * 8, 4.5, HERO[2] + Math.cos(lt * 1.4) * 8], look: [0, 3.6, HERO[2]], fov: 56, roll: lt * 0.4,
-    light: { hemi: 1.2, sunI: 2 }, grade: { bg: 1, ...RED, poster: 3, invert: hash(beatNo(t) * 7) > 0.45 && beatPulse(t, 0.12) > 0.4 ? 1 : 0, glitch: 0.8 },
-  })],
+  [64.6, 67.6, (t, lt) => {
+    // "how useful you'll turn out": seen from the side, the tree takes him, then he lifts his head
+    const turned = t >= 65.15;
+    const rise = easeInOut(prog(t, 65.5, 67.3));
+    const [hx, hy] = handheld(t, 0.06);
+    const look = lerp(0.5, -0.8, rise); // head down -> face to the sky
+    return {
+      show: { farm: 1 },
+      [turned ? "vessel" : "hero"]: {
+        pos: HERO, rotY: Math.PI, pose: "stand", face: "worried",
+        extra: { head: look, headZ: sn(t * 0.7) * 0.05, lean: -rise * 0.12 + (turned ? 0 : 0.12), lArm: turned ? -0.25 - rise * 0.3 + Math.sin(t * 13) * 0.02 : 0.1, rArm: turned ? -0.15 - rise * 0.2 : 0.05, lArmZ: turned ? 0.35 + rise * 0.2 : 0.05, rArmZ: turned ? -0.3 - rise * 0.25 : -0.05 },
+      },
+      cam: [-11 + hx + lt * 0.3, 3.2 + hy + rise * 0.6, HERO[2] - 0.6], look: [0, 3.6 + rise * 0.8, HERO[2] - 2.6], fov: 42, roll: 0.04,
+      light: { hemi: 2.0, sunI: 2.6, backI: 1.2 }, fog: ["#300", 60, 260],
+      grade: { bg: 1, rayC: [0.75, 0.9], red: 0.82, poster: 6, vig: 0.75 },
+      forceGlitch: t >= 64.95 && t < 65.55 ? 1 : 0,
+    };
+  }],
   // ---- sepia, then red sky -----------------------------------------------------------------------
   [67.6, 74.6, (t, lt) => ({
     show: { forest: 1 },
@@ -838,11 +864,13 @@ function textLayer(ctx, st, t, shot, g) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const f = Math.floor(t * 12);
   const verse = t >= 26.7 && t < CHORUS ? 0.5 : 0;
-  const copies = g > 0 ? 4 : verse ? 1 : 0;
+  const stacked = glitchyLine(t); // a line with glitch sounds in it stays stacked the whole time
+  const copies = g > 0 ? 5 : stacked ? 3 : verse ? 1 : 0;
+  const wide = g > 0 ? 0.06 : stacked ? 0.03 : 0.012;
   for (let i = 0; i < copies; i++) {
-    const dx = (hash(f * 7 + i) - 0.3) * c.width * (g > 0 ? 0.05 : 0.012);
-    const dy = (hash(f * 11 + i) - 0.3) * c.height * (g > 0 ? 0.05 : 0.02);
-    ctx.globalAlpha = g > 0 ? 0.55 + 0.3 * hash(f + i) : verse;
+    const dx = (hash(f * 7 + i) - 0.35) * c.width * wide;
+    const dy = (hash(f * 11 + i) - 0.35) * c.height * wide * 1.4;
+    ctx.globalAlpha = g > 0 ? 0.55 + 0.3 * hash(f + i) : stacked ? 0.5 + 0.25 * hash(f + i) : verse;
     ctx.globalCompositeOperation = g > 0 && i === 3 ? "difference" : "source-over";
     ctx.drawImage(st._tl, dx, dy);
   }
@@ -874,6 +902,13 @@ export function render(ctx, st, t) {
       }
     } else heroTag = "Rochas313";
   }
+  if (shot.vessel) {
+    chars.vessel = { ...shot.vessel };
+    if (!called && tokenMode) {
+      chars.vessel.hidden = true;
+      playerSpot = shot.vessel;
+    }
+  }
   if (shot.finale) {
     chars.noob = { ...shot.npc };
     if (called && tokenMode) {
@@ -891,11 +926,11 @@ export function render(ctx, st, t) {
   }
   const s3 = { ...shot, chars };
   // glitch sounds: the frame tears, and in first person it flashes red
-  const g = glitchAt(t);
+  const g = Math.max(glitchAt(t), shot.forceGlitch || 0);
   s3.grade = { ...(shot.grade || {}) };
   if (g > 0) {
     s3.grade.glitch = Math.max(s3.grade.glitch || 0, 0.9);
-    if (shot.flashRed) {
+    if (shot.flashRed && glitchHit(t)) {
       s3.grade.red = 1;
       s3.grade.poster = s3.grade.poster || 4;
       s3.grade.dark = Math.max(s3.grade.dark || 0, 0.25);
@@ -929,7 +964,7 @@ export function render(ctx, st, t) {
       // first person: nobody to label
     } else if (!tokenMode || called) {
       // a name tag over the avatar the player is playing
-      const tagged = !called ? (shot.hero ? chars.rochas : null) : shot.finale ? chars.noob : t >= 80.6 && t < 82.6 ? chars.noob : null;
+      const tagged = !called ? (shot.hero ? chars.rochas : shot.vessel ? chars.vessel : null) : shot.finale ? chars.noob : t >= 80.6 && t < 82.6 ? chars.noob : null;
       const name = called ? (tagged ? st.name : null) : heroTag;
       if (tagged && name && tagged.pose !== "lie") {
         const head = world.project([tagged.pos[0], tagged.pos[1] + (tagged.pose === "hug" ? 5.2 : 6.6), tagged.pos[2]], W, H);
@@ -973,4 +1008,4 @@ export function render(ctx, st, t) {
 }
 
 /** Shot list exposed for the warm-up pass. */
-export const WARM = [1, 7, 8.6, 12.9, 13.1, 16, 21.2, 48, 53.9, 55, 56.3, 86.5, 86.95, 87.2, 87.5, 9.6, 11.1, 12, 14, 14.25, 18, 21.7, 24.5, 26.2, 27.1, 28, 37.5, 40, 50, 55, 58, 61, 66, 70, 76, 78, 79.5, 81, 83, 86];
+export const WARM = [65, 65.3, 66.5, 1, 7, 8.6, 12.9, 13.1, 16, 21.2, 48, 53.9, 55, 56.3, 86.5, 86.95, 87.2, 87.5, 9.6, 11.1, 12, 14, 14.25, 18, 21.7, 24.5, 26.2, 27.1, 28, 37.5, 40, 50, 55, 58, 61, 66, 70, 76, 78, 79.5, 81, 83, 86];
