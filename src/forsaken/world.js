@@ -1182,7 +1182,8 @@ const POST_FRAG = /* glsl */ `
   uniform float uDark;    // crush
   uniform float uFlash;   // add white
   uniform float uGreen;   // green-black night vision
-  uniform float uCopy;    // photocopy: white/cyan highlights, red mids, black shadows, ink specks
+  uniform float uCopy;
+  uniform float uDuo;     // red and yellow two-tone, as in the glitch reference    // photocopy: white/cyan highlights, red mids, black shadows, ink specks
   varying vec2 vUv;
 
   float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -1298,6 +1299,12 @@ const POST_FRAG = /* glsl */ `
       c = mix(c, pc, uCopy);
     }
   #endif
+  #ifdef DUO
+    {
+      float ld = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(c, ld > 0.42 ? vec3(1.0, 0.93, 0.12) : vec3(0.88, 0.02, 0.02), uDuo);
+    }
+  #endif
   #ifdef GREEN
     {
       vec3 g = mix(vec3(0.0, 0.02, 0.0), vec3(0.1, 0.55, 0.12), smoothstep(0.05, 0.7, l));
@@ -1374,7 +1381,7 @@ export function createWorld() {
       tScene: { value: rt.texture }, uRes: { value: new THREE.Vector2(16, 16) }, uTime: { value: 0 },
       uBg: { value: 0 }, uSkyTop: { value: new THREE.Color() }, uSkyBot: { value: new THREE.Color() }, uRayC: { value: new THREE.Vector2(0.5, 0.5) },
       uRed: { value: 0 }, uInvert: { value: 0 }, uPoster: { value: 0 }, uRot: { value: 0 }, uIrid: { value: 0 }, uBlur: { value: 0 },
-      uGlitch: { value: 0 }, uZig: { value: 0 }, uVig: { value: 0.5 }, uWarm: { value: 0 }, uDark: { value: 0 }, uFlash: { value: 0 }, uGreen: { value: 0 }, uCopy: { value: 0 },
+      uGlitch: { value: 0 }, uZig: { value: 0 }, uVig: { value: 0.5 }, uWarm: { value: 0 }, uDark: { value: 0 }, uFlash: { value: 0 }, uGreen: { value: 0 }, uCopy: { value: 0 }, uDuo: { value: 0 },
     },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     fragmentShader: POST_FRAG,
@@ -1400,7 +1407,7 @@ export function createWorld() {
   }
 
   const v = new THREE.Vector3();
-  const DEF_GRADE = { bg: 0, skyTop: "#3d6fc4", skyBot: "#a9c7ea", rayC: [0.5, 0.5], red: 0, invert: 0, poster: 0, rot: 0, irid: 0, blur: 0, glitch: 0, zig: 0, vig: 0.5, warm: 0, dark: 0, flash: 0, green: 0, copy: 0 };
+  const DEF_GRADE = { bg: 0, skyTop: "#3d6fc4", skyBot: "#a9c7ea", rayC: [0.5, 0.5], red: 0, invert: 0, poster: 0, rot: 0, irid: 0, blur: 0, glitch: 0, zig: 0, vig: 0.5, warm: 0, dark: 0, flash: 0, green: 0, copy: 0, duo: 0 };
 
   return {
     canvas: renderer.domElement,
@@ -1458,11 +1465,11 @@ export function createWorld() {
       u.uSkyTop.value.set(G.skyTop).convertLinearToSRGB();
       u.uSkyBot.value.set(G.skyBot).convertLinearToSRGB();
       u.uRayC.value.set(G.rayC[0], G.rayC[1]);
-      for (const k of ["red", "invert", "poster", "rot", "irid", "glitch", "zig", "vig", "warm", "dark", "flash", "green", "copy"]) u[`u${k[0].toUpperCase()}${k.slice(1)}`].value = G[k];
+      for (const k of ["red", "invert", "poster", "rot", "irid", "glitch", "zig", "vig", "warm", "dark", "flash", "green", "copy", "duo"]) u[`u${k[0].toUpperCase()}${k.slice(1)}`].value = G[k];
       u.uBlur.value = G.blur * dpr;
       // compile only the effects this shot uses (one cached program per combination)
       const defs = { BG: G.bg };
-      for (const [k, name] of [["blur", "BLUR"], ["glitch", "GLITCH"], ["irid", "IRID"], ["zig", "ZIG"], ["rot", "ROT"], ["green", "GREEN"], ["copy", "COPY"], ["invert", "INVERT"], ["poster", "POSTER"]]) {
+      for (const [k, name] of [["blur", "BLUR"], ["glitch", "GLITCH"], ["irid", "IRID"], ["zig", "ZIG"], ["rot", "ROT"], ["green", "GREEN"], ["copy", "COPY"], ["duo", "DUO"], ["invert", "INVERT"], ["poster", "POSTER"]]) {
         if (G[k] > 0.001) defs[name] = 1;
       }
       const dk = JSON.stringify(defs);

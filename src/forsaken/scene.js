@@ -159,6 +159,11 @@ function glitchyLine(t) {
   return v && v.v ? hit(v.t0, v.t1) : false;
 }
 
+// Two hard glitch bursts in the chorus, after "until you are done" and after
+// "how useful you'll turn out to our colony!"
+const BURSTS = [[57.05, 0.45], [67.15, 0.45]];
+const burstAt = (t) => BURSTS.some(([a, d]) => t >= a && t < a + d);
+
 /** True only at the hit of each glitch sound (for the red flash). */
 function glitchHit(t) {
   return GLITCHES.some(([a, d]) => t >= a - 0.02 && t < a + Math.max(d, 0.08) + 0.06);
@@ -741,9 +746,9 @@ function remember(st, cv) {
  * The stutter on a glitch sound: copies of the last few frames and of this one
  * stacked over each other, shifted and scaled, changing every frame.
  */
-function echoes(ctx, st, cv, t, g) {
+function echoes(ctx, st, cv, t, g, heavy = false) {
   const { W, H } = st;
-  const f = Math.floor(t * 20); // blocks jump to new places a few times per beat
+  const f = Math.floor(t * (heavy ? 12 : 20)); // blocks jump to new places a few times per beat
   const past = (back) => (st.hn > back ? st.hist[(st.hi - 1 - back + st.hist.length * 2) % st.hist.length] : cv);
   const opening = t < 26.7;
   const sx = cv.width / W;
@@ -752,17 +757,17 @@ function echoes(ctx, st, cv, t, g) {
   // stutter: the frame freezes on an older one now and then
   if (!opening && hash(f * 41) > 0.55) ctx.drawImage(past(3 + Math.floor(hash(f * 43) * 4)), 0, 0, W, H);
   // blocks of the picture shoved aside, opaque; sometimes a staircase of the same block
-  const blocks = opening ? 1 + Math.floor(hash(f * 5) * 2) : 2 + Math.floor(hash(f * 5) * 3);
+  const blocks = heavy ? 3 + Math.floor(hash(f * 5) * 2) : opening ? 1 + Math.floor(hash(f * 5) * 2) : 2 + Math.floor(hash(f * 5) * 3);
   for (let b = 0; b < blocks; b++) {
     const bw = W * (0.25 + hash(f * 7 + b) * 0.6);
     const bh = H * (0.12 + hash(f * 11 + b) * 0.45);
     const x = hash(f * 13 + b) * (W - bw);
     const y = hash(f * 17 + b) * (H - bh);
-    const reach = opening ? 0.05 : 0.14;
+    const reach = heavy ? 0.22 : opening ? 0.05 : 0.14;
     const dx = (hash(f * 19 + b) - 0.5) * W * reach * 2;
     const dy = (hash(f * 23 + b) - 0.5) * H * reach;
     const src = hash(f * 29 + b) > 0.5 ? cv : past(2);
-    const steps = !opening && hash(f * 31 + b) > 0.6 ? 3 : 1;
+    const steps = heavy ? 4 + Math.floor(hash(f * 31 + b) * 3) : !opening && hash(f * 31 + b) > 0.6 ? 3 : 1;
     for (let k = 1; k <= steps; k++) {
       ctx.drawImage(src, x * sx, y * sy, bw * sx, bh * sy, x + (dx * k) / steps, y + (dy * k) / steps, bw, bh);
     }
@@ -1045,8 +1050,16 @@ export function render(ctx, st, t) {
   }
   const s3 = { ...shot, chars };
   // glitch sounds: the frame tears, and in first person it flashes red
-  const g = Math.max(glitchAt(t), shot.forceGlitch || 0);
+  const burst = burstAt(t);
+  const g = burst ? 1 : Math.max(glitchAt(t), shot.forceGlitch || 0);
   s3.grade = { ...(shot.grade || {}) };
+  if (burst) {
+    // flips between the picture and a red/yellow two-tone of it, a few frames each
+    s3.grade.duo = hash(Math.floor(t * 18)) > 0.3 ? 1 : 0;
+    s3.grade.copy = 0;
+    s3.grade.red = 0;
+    s3.grade.invert = 0;
+  }
   if (g > 0) {
     s3.grade.glitch = Math.max(s3.grade.glitch || 0, t < 6.6 ? 0.25 : t < 26.7 ? 0.5 : 0.9);
     if (shot.flashRed && glitchHit(t)) {
@@ -1070,7 +1083,7 @@ export function render(ctx, st, t) {
     ctx.translate((hash(Math.floor(t * 60)) - 0.5) * shake * 14 * st.U, (hash(Math.floor(t * 60) + 7) - 0.5) * shake * 14 * st.U);
     ctx.drawImage(cv, -4, -4, W + 8, H + 8);
     ctx.restore();
-    if (g > 0) echoes(ctx, st, cv, t, g);
+    if (g > 0) echoes(ctx, st, cv, t, g, burst);
     if (t >= 6.6 && crashFlicker(t)) crashScreen(ctx, st);
     remember(st, cv);
     // the token stands where the hidden avatar would be
@@ -1145,4 +1158,4 @@ export function render(ctx, st, t) {
 }
 
 /** Shot list exposed for the warm-up pass. */
-export const WARM = [65, 65.3, 66.5, 1, 7, 8.6, 12.9, 13.1, 16, 21.2, 48, 53.9, 55, 56.3, 86.5, 86.95, 87.2, 87.5, 9.6, 11.1, 12, 14, 14.25, 18, 21.7, 24.5, 26.2, 27.1, 28, 37.5, 40, 50, 55, 58, 61, 66, 70, 76, 78, 79.5, 81, 83, 86];
+export const WARM = [57.1, 57.3, 67.2, 67.4, 65, 65.3, 66.5, 1, 7, 8.6, 12.9, 13.1, 16, 21.2, 48, 53.9, 55, 56.3, 86.5, 86.95, 87.2, 87.5, 9.6, 11.1, 12, 14, 14.25, 18, 21.7, 24.5, 26.2, 27.1, 28, 37.5, 40, 50, 55, 58, 61, 66, 70, 76, 78, 79.5, 81, 83, 86];
