@@ -141,7 +141,19 @@ function fpLook(pos, yaw, pitch) {
   return [pos[0] - Math.sin(yaw) * c * 10, pos[1] + Math.sin(pitch) * 10, pos[2] - Math.cos(yaw) * c * 10];
 }
 const easeOutBack = (x, k = 1.7) => 1 + (k + 1) * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2);
-const runBob = (t) => Math.abs(Math.cos((t - RUN0) * Math.PI * 2 * 1.45)) - 0.5;
+/** Keyframed value: [[time, value], ...] eased in and out between keys. */
+function kf(t, keys) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    const [t1, v1] = keys[i];
+    if (t <= t1) {
+      const [t0, v0] = keys[i - 1];
+      return lerp(v0, v1, easeInOut((t - t0) / (t1 - t0)));
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+const runBob = (t) => Math.abs(Math.sin((t - RUN0) * Math.PI * 2 * 1.9)) - 0.5;
 
 // Glitch sounds in the cut (bursts above 5.5 kHz): [start, length]
 const GLITCHES = [
@@ -193,35 +205,36 @@ const SHOTS = [
   [6.6, 8.2, (t, lt) => {
     // cut straight into the run: the camera chases close over his right shoulder
     const z = heroZ(t);
-    const [hx, hy] = handheld(t, 0.18);
+    const [hx, hy] = handheld(t, 0.07);
     return {
       show: { farm: 1 },
       hero: { pos: [0, groundY(z), z], rotY: Math.PI, pose: "run", pt: t - RUN0, face: "worried" },
-      cam: [1.9 + hx, 5.3 + hy + runBob(t) * 0.25, z + 4.4 + lt * 0.4], look: [-0.4, 6.5, TZ], fov: 54, roll: Math.sin((t - RUN0) * Math.PI * 2 * 1.45) * 0.02,
+      cam: [1.9 + hx, 5.3 + hy + runBob(t - 0.08) * 0.12, z + 4.4 + lt * 0.4], look: [-0.4, 6.5 + hy * 0.5, TZ], fov: 54, roll: Math.sin((t - RUN0 - 0.08) * Math.PI * 2 * 1.9) * 0.008,
       light: { hemi: 1.5, sunI: 2.2 }, fog: ["#bcd3ea", 150, 600],
       grade: { bg: 0, skyTop: "#5f95dd", skyBot: "#dfeefa", vig: 0.5 },
     };
   }],
   [8.2, 9.2, (t, lt) => {
     const z = heroZ(t);
-    const [hx, hy] = handheld(t, 0.25);
+    const [hx, hy] = handheld(t, 0.08);
     return {
       show: { farm: 1 }, hero: { pos: [0, groundY(z), z], rotY: Math.PI, pose: "run", pt: t - RUN0 },
-      cam: [0.9 + hx, 1.7 + hy + runBob(t) * 0.3, z + 7.5 - lt * 0.6], look: [0, 9, TZ], fov: 60,
+      cam: [0.9 + hx, 1.7 + hy + runBob(t - 0.08) * 0.1, z + 7.5 - lt * 0.6], look: [0, 9, TZ], fov: 60,
       light: { hemi: 1.5, sunI: 2.2 }, fog: ["#bcd3ea", 150, 600],
       grade: { bg: 0, skyTop: "#5f95dd", skyBot: "#dfeefa", vig: 0.6, blur: 0.6 },
     };
   }],
   [9.2, 10.8, (t, lt) => {
-    // the camera whips once around him while he keeps running
+    // cut to high above: he is small on the path, running for the tree; the camera glides after him
     const z = heroZ(t);
     const y = groundY(z);
-    const a = Math.PI * 0.5 + easeInOut(prog(t, 9.2, 10.8)) * Math.PI * 2;
+    const [hx, hy] = handheld(t, 0.05);
+    const drift = easeInOut(prog(t, 9.2, 10.8));
     return {
       show: { farm: 1 }, hero: { pos: [0, y, z], rotY: Math.PI, pose: "run", pt: t - RUN0 },
-      cam: [Math.cos(a) * 6.5, y + 3.4 + Math.sin(a * 2) * 0.6, z + Math.sin(a) * 6.5], look: [0, y + 3.2, z], fov: 58, roll: Math.sin(a) * 0.25,
+      cam: [7 + hx * 4, 34 - drift * 4 + hy * 3, z + 14 - drift * 3], look: [0, y + 1, z - 6], fov: 48, roll: 0.03,
       light: { hemi: 1.5, sunI: 2.2 }, fog: ["#bcd3ea", 150, 600],
-      grade: { bg: 0, skyTop: "#5f95dd", skyBot: "#dfeefa", vig: 0.7, blur: 0.8 + Math.abs(Math.cos(a)) * 1.2 },
+      grade: { bg: 0, skyTop: "#5f95dd", skyBot: "#dfeefa", vig: 0.75 },
     };
   }],
   [10.8, 11.5, (t, lt) => {
@@ -387,18 +400,43 @@ const SHOTS = [
     sticker: { screen: [0.82, 0.22], h: 0.26, every: 0.32, stripes: true },
   })],
   [64.6, 67.6, (t, lt) => {
-    // "how useful you'll turn out": seen from the side, the tree takes him, then he lifts his head
+    // "how useful you'll turn out": the tree takes him. First he convulses, knees buckling,
+    // hands pulled to his chest; after the glitch the vessel hangs slumped, then the spine
+    // arches back, the head follows a beat later (with a small fall-back), the arms trail.
     const turned = t >= 65.15;
-    const rise = easeInOut(prog(t, 65.5, 67.3));
-    const [hx, hy] = handheld(t, 0.06);
-    const look = lerp(0.5, -0.8, rise); // head down -> face to the sky
+    const [hx, hy] = handheld(t, 0.05);
+    let pose;
+    let headY;
+    if (!turned) {
+      const spasm = Math.max(0, Math.sin(t * 17)) ** 6;
+      pose = {
+        head: kf(t, [[64.6, 0.15], [64.85, 0.55], [65.15, 0.4]]) + sn(t * 11) * 0.05 + spasm * 0.12,
+        headZ: sn(t * 9, 2) * 0.08, lean: kf(t, [[64.6, 0.05], [64.9, 0.3]]) + spasm * 0.05,
+        bob: kf(t, [[64.6, 0], [64.95, -0.35]]), lLeg: -0.2, rLeg: -0.12,
+        lArm: kf(t, [[64.6, 0], [64.8, -0.75]]) + spasm * 0.1, rArm: kf(t, [[64.65, 0], [64.85, -0.7]]) - spasm * 0.08,
+        lArmZ: 0.45, rArmZ: -0.45,
+      };
+      headY = 4.2;
+    } else {
+      const spine = kf(t, [[65.15, 0.42], [65.75, 0.36], [66.6, 0.0], [67.35, -0.24]]);
+      const head = kf(t - 0.18, [[65.15, 0.75], [65.95, 0.7], [66.35, 0.15], [66.55, 0.3], [67.3, -0.72], [67.6, -0.78]]);
+      const reach = kf(t - 0.3, [[65.15, 0], [66.1, 0.05], [67.35, 1]]);
+      const twitch = Math.max(0, Math.sin(t * 7.3)) ** 10;
+      pose = {
+        head: head + Math.sin(t * 23) * 0.012, headZ: sn(t * 0.8) * 0.06 + reach * 0.08, lean: spine,
+        bob: kf(t, [[65.15, -0.45], [66.4, -0.15], [67.35, 0.12]]) + Math.sin(t * 1.9) * 0.03,
+        lArm: -0.1 - reach * 0.55, lArmZ: 0.12 + reach * 0.55,
+        rArm: -0.05 - reach * 0.45 - twitch * 0.15, rArmZ: -0.12 - reach * 0.5 - twitch * 0.06,
+        lLeg: -0.12 * (1 - reach), rLeg: 0.08 * (1 - reach),
+      };
+      headY = 4.2 - (1 - reach) * 0.4;
+    }
+    const lift = turned ? smooth(t, 66.2, 67.4) : 0;
     return {
       show: { farm: 1 },
-      [turned ? "vessel" : "hero"]: {
-        pos: HERO, rotY: Math.PI, pose: "stand", face: "worried",
-        extra: { head: look, headZ: sn(t * 0.7) * 0.05, lean: -rise * 0.12 + (turned ? 0 : 0.12), lArm: turned ? -0.25 - rise * 0.3 + Math.sin(t * 13) * 0.02 : 0.1, rArm: turned ? -0.15 - rise * 0.2 : 0.05, lArmZ: turned ? 0.35 + rise * 0.2 : 0.05, rArmZ: turned ? -0.3 - rise * 0.25 : -0.05 },
-      },
-      cam: [-11 + hx + lt * 0.3, 3.2 + hy + rise * 0.6, HERO[2] - 0.6], look: [0, 3.6 + rise * 0.8, HERO[2] - 2.6], fov: 42, roll: 0.04,
+      [turned ? "vessel" : "hero"]: { pos: HERO, rotY: Math.PI, pose: "stand", face: "worried", extra: pose },
+      cam: [lerp(-11.5, -9.2, easeInOut(prog(t, 64.6, 67.6))) + hx, 2.6 + hy + lift * 1.1, HERO[2] - 0.6],
+      look: [0, headY - 0.6 + lift * 1.4, HERO[2] - 2.6], fov: lerp(44, 38, easeInOut(prog(t, 64.6, 67.6))), roll: 0.03 + lift * 0.03,
       light: { hemi: 2.0, sunI: 2.6, backI: 1.2 }, fog: ["#300", 60, 260],
       grade: { bg: 1, rayC: [0.75, 0.9], red: 0.82, poster: 6, vig: 0.75 },
       forceGlitch: t >= 64.95 && t < 65.55 ? 1 : 0,

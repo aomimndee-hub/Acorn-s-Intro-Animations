@@ -591,15 +591,17 @@ const POSES = {
   },
   crouch: (t, k = 1) => ({ bob: -0.35 * k, lean: 0.35 * k, lLeg: -0.5 * k, rLeg: -0.3 * k, lArm: 0.5 * k, rArm: 0.6 * k, head: -0.25 * k }),
   run: (t) => {
-    const ph = t * Math.PI * 2 * 1.45; // strides per second
-    const s = Math.sin(ph);
-    const s2 = Math.sin(ph - 0.35); // arms trail the legs a little
+    // strides fast enough that the feet keep up with the ground (about 3.4 studs a step)
+    const ph = t * Math.PI * 2 * 1.9;
+    const s = Math.sin(ph + 0.22 * Math.sin(ph)); // quick swing through, longer push back
+    const s2 = Math.sin(ph - 0.4 + 0.22 * Math.sin(ph - 0.4)); // arms trail the legs
+    const air = Math.abs(Math.sin(ph)); // highest mid-stride, lowest as the legs pass under
     return {
-      lLeg: s * 0.95, rLeg: -s * 0.95,
-      lArm: -s2 * 0.85 + 0.15, rArm: s2 * 0.85 + 0.15, lArmZ: 0.12, rArmZ: -0.12,
-      bob: Math.abs(Math.cos(ph)) * 0.32 - 0.1, // two bounces per stride
-      lean: 0.32, twist: s * 0.13, sway: Math.cos(ph) * 0.03,
-      head: -0.2 - Math.abs(Math.cos(ph)) * 0.04, headY: -s * 0.11, // the head stays steady while the hips turn
+      lLeg: s * 0.9, rLeg: -s * 0.9,
+      lArm: -s2 * 0.8 + 0.12, rArm: s2 * 0.8 + 0.12, lArmZ: 0.1 + air * 0.06, rArmZ: -0.1 - air * 0.06,
+      bob: air * 0.26 - 0.12,
+      lean: 0.28 + Math.cos(ph * 2) * 0.02, twist: s * 0.11, sway: Math.cos(ph) * 0.025,
+      head: -0.16 - (1 - air) * 0.03, headY: -s * 0.09, headZ: -Math.cos(ph) * 0.02, // the head stays level
     };
   },
   fall: (t) => ({
