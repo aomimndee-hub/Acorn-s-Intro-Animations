@@ -27,7 +27,7 @@ function readPayload() {
   } catch {
     /* fall through to demo */
   }
-  data = data || { name: "Acorn", demo: true };
+  data = data || { name: "", demo: true };
   return {
     itemId: String(data.itemId || ""),
     imageUrl: safeUrl(data.imageUrl),
@@ -67,6 +67,24 @@ function loadImage(url) {
     img.onerror = () => resolve(null);
     img.src = url;
   });
+}
+
+/**
+ * A faint shadow of the token: its shape in soft grey, blurred a little.
+ * (Drawing a cross-origin image is allowed; nothing is ever read back.)
+ */
+function shadeOf(img) {
+  if (!img) return null;
+  const S = 512;
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  const k = Math.min(S / iw, S / ih);
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const x = c.getContext("2d");
+  x.filter = "grayscale(1) brightness(1.4) blur(3px)";
+  x.drawImage(img, (S - iw * k) / 2, (S - ih * k) / 2, iw * k, ih * k);
+  return c;
 }
 
 /** Film grain tile. */
@@ -207,6 +225,8 @@ async function boot() {
 
   await Promise.all([loadFonts(), waitForAudio()]);
   state.atlas = await loadImage(`${BASE}eye/eye-atlas.jpg`);
+  // the token's shadow: a soft grey ghost of its image, made once
+  if (payload.imageUrl) state.shade = shadeOf(await loadImage(payload.imageUrl));
   state.grain = grain();
   for (const t of [2, 4, 9, 14, 18, 21]) render(ctx, state, t);
   ctx.fillStyle = "#000";

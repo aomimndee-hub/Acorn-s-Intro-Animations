@@ -40,8 +40,9 @@ function updateControls() {
   $("titleField").hidden = !(anchor || spica || sort);
   // no token for the Sortilege opening: hide the token-only fields
   const noToken = !!animationById(mode()).noToken;
-  $("preview").hidden = noToken;
-  $("name").closest("label").hidden = noToken;
+  const optional = !!animationById(mode()).optionalToken;
+  $("preview").hidden = noToken && !optional;
+  $("name").closest("label").hidden = noToken && !optional;
   $("reveal").closest("label").hidden = noToken;
   // Anchor, Spica and Sortilege keep separate title texts in the same field
   const key = sort ? "sortTitle" : spica ? "spicaTitle" : "title";
@@ -205,7 +206,16 @@ async function play(destination) {
     return;
   }
   if (mode() === "eye") {
-    await OBR.broadcast.sendMessage(CHANNEL, { animation: "eye", nonce: Math.random().toString(36).slice(2) }, { destination });
+    // the token is optional: with one, the last line becomes its name over its faint shadow
+    const payload = { animation: "eye", nonce: Math.random().toString(36).slice(2) };
+    if (current) {
+      Object.assign(payload, {
+        imageUrl: current.image?.url || "",
+        mime: current.image?.mime || "",
+        name: $("name").value.trim() || tokenName(current),
+      });
+    }
+    await OBR.broadcast.sendMessage(CHANNEL, payload, { destination });
     return;
   }
   if (mode() === "sortilege") {

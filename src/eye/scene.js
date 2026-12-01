@@ -123,9 +123,25 @@ function renderLine(str, px, tall) {
   return c;
 }
 
+/** The last "######" scrambles and resolves, letter by letter, into the token's name. */
+const GLYPHS = "#%&@$*+=?/\\|<>XZ01";
+function decoded(t, name) {
+  const k = clamp((t - 20.85) / 0.75); // 20.85 s .. 21.6 s
+  if (k <= 0) return "######";
+  const n = name.length;
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    const settle = (i + 1) / n;
+    if (k >= settle) out += name[i];
+    else out += k > settle - 0.35 ? GLYPHS[Math.floor(hash(i * 31 + Math.floor(t * 30)) * GLYPHS.length)] : "#";
+  }
+  return out;
+}
+
 function drawLine(ctx, st, t, L) {
   const { W, H } = st;
-  const [t0, t1, body, tall] = L;
+  const [t0, t1, body0, tall] = L;
+  const body = t0 === 20.5 && st.name ? decoded(t, st.name) : body0;
   const str = `"${body}"`;
   // character size from the storyboard: each character about 3.4% of the frame wide
   const m = ctx;
@@ -157,6 +173,22 @@ function drawLine(ctx, st, t, L) {
   ctx.restore();
 }
 
+/**
+ * The token's shadow, behind the last line: so faint it is almost not there,
+ * but a steady eye can still make it out. It drifts very slightly.
+ */
+function drawShade(ctx, st, t) {
+  const { W, H, shade } = st;
+  if (!shade) return;
+  const a = smooth(t, 20.7, 21.6) * (1 - smooth(t, 22.25, 22.7));
+  if (a <= 0.001) return;
+  const h = H * 0.95;
+  ctx.save();
+  ctx.globalAlpha = a * (0.075 + 0.015 * Math.sin(t * 3.1));
+  ctx.drawImage(shade, W / 2 - h / 2 + Math.sin(t * 0.8) * W * 0.004, H * 0.5 - h / 2, h, h);
+  ctx.restore();
+}
+
 // ---- frame ----------------------------------------------------------------------------------
 
 export function render(ctx, st, t) {
@@ -172,6 +204,7 @@ export function render(ctx, st, t) {
   const out = 1 - smooth(t, 22.2, 22.7);
   const flick = 0.94 + 0.06 * hash(Math.floor(t * 24) * 5);
   drawEye(ctx, st, t, open * under * out * flick);
+  drawShade(ctx, st, t);
   if (L) drawLine(ctx, st, t, L);
 
   // vignette and grain

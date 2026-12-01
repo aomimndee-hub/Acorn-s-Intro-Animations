@@ -68,9 +68,10 @@ export const ANIMATIONS = [
   {
     id: "eye",
     label: "????",
-    description: "An eye in the dark and lines of redacted text. No token needed (about 23 s).",
+    description: "An eye in the dark and lines of redacted text; with a token selected, the last line becomes its name over its faint shadow (about 23 s).",
     page: "eye.html",
     noToken: true,
+    optionalToken: true,
   },
   {
     id: "forsaken",
