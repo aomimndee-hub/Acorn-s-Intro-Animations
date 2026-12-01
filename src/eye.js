@@ -40,6 +40,7 @@ function readPayload() {
 }
 
 const payload = readPayload();
+let obrReady = Promise.resolve();
 const state = { W: 0, H: 0, U: 1, name: payload.name, title: payload.title };
 
 // Render scale drops automatically if frames run slow (see frame()).
@@ -159,6 +160,7 @@ async function finish() {
   if (finished) return;
   finished = true;
   audio.pause();
+  await obrReady;
   await revealOnMap();
   if (inOBR) OBR.modal.close(MODAL_ID);
 }
@@ -229,35 +231,24 @@ function joinSoundOnTouch() {
   for (const ev of ["pointerdown", "touchstart", "keydown"]) addEventListener(ev, join, true);
 }
 
-function waitForAudio() {
-  return new Promise((resolve) => {
-    if (audio.readyState >= 3) return resolve();
-    audio.addEventListener("canplaythrough", resolve, { once: true });
-    audio.addEventListener("error", resolve, { once: true });
-    setTimeout(resolve, 3500);
-  });
-}
-
 async function boot() {
   resize();
   addEventListener("resize", resize);
   skip.addEventListener("click", finish);
   addEventListener("keydown", (e) => e.key === "Escape" && finish());
-  if (inOBR) await Promise.race([new Promise((r) => OBR.onReady(r)), new Promise((r) => setTimeout(r, 4000))]);
-
-  await Promise.all([loadFonts(), waitForAudio()]);
-  state.atlas = await loadImage(`${BASE}eye/eye-atlas.jpg`);
-  // the token's shadow is only needed at the very end: load it in the background
-  if (payload.imageUrl) {
-    const shade = loadImage(payload.imageUrl, 15000).then((img) => (state.shade = shadeOf(img)));
-    if (params.has("seek")) await shade;
-  }
+  // no loading screen: the opening is black anyway while the eye fades in, so
+  // the footage, font and song finish loading while the clock already runs
+  obrReady = inOBR ? Promise.race([new Promise((r) => OBR.onReady(r)), new Promise((r) => setTimeout(r, 6000))]) : Promise.resolve();
   state.grain = grain();
-  for (const t of [2, 4, 9, 14, 18, 21]) render(ctx, state, t);
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, state.W, state.H);
+  const assets = Promise.all([
+    loadFonts(),
+    loadImage(`${BASE}eye/eye-atlas.jpg`).then((img) => (state.atlas = img)),
+  ]);
+  // the token's shadow is only needed at the very end
+  const shade = payload.imageUrl ? loadImage(payload.imageUrl, 15000).then((img) => (state.shade = shadeOf(img))) : Promise.resolve();
 
   if (params.has("seek")) {
+    await Promise.all([assets, shade]);
     gate.hidden = true;
     skip.hidden = true;
     render(ctx, state, Number(params.get("seek")) || 0);
@@ -266,6 +257,7 @@ async function boot() {
   }
 
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    await assets;
     gate.hidden = true;
     render(ctx, state, 4.5);
     setTimeout(finish, 3500);
