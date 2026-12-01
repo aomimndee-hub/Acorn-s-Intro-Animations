@@ -253,7 +253,7 @@ async function play(destination) {
   }
   if (mode() === "eye" || mode() === "lasthope") {
     // the token is optional: ???? turns its last line into the name over a faint
-    // shadow; The Last Hope puts it in the magic circle and the temple doorway
+    // shadow; The Last Hope shows it in the dark at the very end
     const payload = { animation: mode(), nonce: Math.random().toString(36).slice(2) };
     if (current) {
       Object.assign(payload, {

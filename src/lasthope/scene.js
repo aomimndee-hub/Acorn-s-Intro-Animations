@@ -1,7 +1,7 @@
 // "The Last Hope": 32 s. The picture is the storyboard's own footage
 // (public/lasthope/plate.mp4, its burnt-in words taken out); the words are
-// drawn here, sharp, at the storyboard's places and sizes, and the token
-// joins two shots: inside the magic circle, and in the temple's doorway.
+// drawn here, sharp, at the storyboard's places and sizes. The token (if any)
+// appears only at the very end, after the grey flash.
 //
 //  0-4.78      black
 //  4.78-7.72   the crystal        "The people wished."            (subtitle bar)
@@ -12,7 +12,7 @@
 //  17.13-20.0  the sword, glass   "A dazzling sword tearing through the dark sky."
 //  20.0-23.42  the temple         "Be a torch that illuminates the darkness." (framed box)
 //  23.42-25.73 THE LAST HOPE      (in the footage)
-//  25.73-26.55 the sword's gleam; 26.55-28 grey fading to black
+//  25.73-26.55 the sword's gleam; 26.55-27.7 grey fading to black; then the token in the dark
 import { clamp, hash, smooth } from "../cutscene/util.js";
 
 export const T = { end: 32.08 };
@@ -87,46 +87,40 @@ function glitchText(ctx, str, x, y, size, color, t, t0, t1, opts) {
   text(ctx, str, x, y, size, color, opts);
 }
 
-/** The token as a soft light inside the magic circle. */
-function circleToken(ctx, st, P, t) {
+/**
+ * The token, only at the very end: a dark shape burnt into the grey flash after
+ * the sword's gleam (26.55 s), then, as the grey drains to black, the token
+ * itself in faint colour with a pale rim, fading away as the song ends.
+ */
+function endToken(ctx, st, P, t) {
   const tok = st.tok;
-  if (!tok) return;
-  const a = smooth(t, 14.15, 14.8) * (1 - smooth(t, 16.85, 17.13));
-  if (a <= 0.005) return;
-  const s = P.h * 0.2 * (1 + 0.03 * Math.sin(t * 2.4));
-  const x = P.x + P.w * 0.5;
-  const y = P.y + P.h * 0.465;
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = a * 0.5;
-  ctx.drawImage(tok.glow, x - s * 0.7, y - s * 0.7, s * 1.4, s * 1.4);
-  // the token itself, pale violet, shimmering in the light
-  ctx.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = a * (0.62 + 0.08 * Math.sin(t * 5.1));
-  ctx.filter = "saturate(0.35) brightness(1.15) sepia(0.2) hue-rotate(210deg)";
-  ctx.drawImage(tok.img, x - s / 2, y - s / 2, s, s);
-  ctx.restore();
-}
-
-/** The token standing in the temple doorway, dark against the light, with a warm rim. */
-function templeToken(ctx, st, P, t) {
-  const tok = st.tok;
-  if (!tok) return;
-  const a = smooth(t, 20.5, 21.9) * (1 - smooth(t, 23.3, 23.42));
-  if (a <= 0.005) return;
-  const s = P.h * 0.19;
-  const x = P.x + P.w * 0.531;
-  const y = P.y + P.h * 0.795;
-  ctx.save();
-  ctx.globalAlpha = a * 0.3;
-  ctx.globalCompositeOperation = "lighter";
-  ctx.filter = "sepia(1) saturate(1.4) brightness(0.7)";
-  ctx.drawImage(tok.glow, x - s * 0.62, y - s * 0.62, s * 1.24, s * 1.24);
-  ctx.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = a * 0.8;
-  ctx.filter = "brightness(0.38) sepia(0.6) blur(1.2px)";
-  ctx.drawImage(tok.img, x - s / 2, y - s / 2, s, s);
-  ctx.restore();
+  if (!tok || t < 26.55) return;
+  const s = P.h * 0.46 * (1 + (t - 26.55) * 0.006); // a very slow push in
+  const x = P.x + P.w / 2;
+  const y = P.y + P.h * 0.5;
+  // in the flash: a soft dark shape, strongest while the grey is brightest
+  const shadow = smooth(t, 26.55, 26.75) * (1 - smooth(t, 27.2, 27.75));
+  if (shadow > 0.005) {
+    ctx.save();
+    ctx.globalAlpha = shadow * 0.55;
+    ctx.filter = "brightness(0) blur(2px)";
+    ctx.drawImage(tok.img, x - s / 2, y - s / 2, s, s);
+    ctx.restore();
+  }
+  // in the dark: the token itself, faint, with a pale rim of light
+  const lit = smooth(t, 27.35, 28.6) * (1 - smooth(t, 31.2, 31.95));
+  if (lit > 0.005) {
+    const breathe = 1 + 0.06 * Math.sin(t * 1.7);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = lit * 0.32 * breathe;
+    ctx.drawImage(tok.glow, x - s * 0.6, y - s * 0.6, s * 1.2, s * 1.2);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = lit * 0.85;
+    ctx.filter = "brightness(0.85) saturate(0.8)";
+    ctx.drawImage(tok.img, x - s / 2, y - s / 2, s, s);
+    ctx.restore();
+  }
 }
 
 export function render(ctx, st, t) {
@@ -169,12 +163,10 @@ export function render(ctx, st, t) {
     const size = fitSize(ctx, str, 0.516, P);
     glitchText(ctx, str, cx, P.y + P.h * 0.5, size, "#9b9b9b", t, 12.47, 14.03, { glow: size * 0.2, glowColor: "rgba(120,120,120,0.35)" });
   } else if (t >= 14.03 && t < 17.13) {
-    circleToken(ctx, st, P, t);
     sub("The people saw.");
   } else if (t >= 17.13 && t < 20.0) {
     sub("A dazzling sword tearing through the dark sky.");
   } else if (t >= 20.0 && t < 23.42) {
-    templeToken(ctx, st, P, t);
     // the framed line fades in with the temple
     const a = smooth(t, 20.15, 21.4);
     const bx0 = P.x + P.w * 0.27;
@@ -201,5 +193,6 @@ export function render(ctx, st, t) {
     const spacing = Math.max(0, (P.w * 0.389 - plain) / (str.length - 1));
     text(ctx, str, cx, (by0 + by1) / 2, size, "#e6e6e6", { alpha: a, spacing, glow: size * 0.3, glowColor: "rgba(255,255,255,0.3)" });
   }
+  endToken(ctx, st, P, t);
   ctx.restore();
 }
