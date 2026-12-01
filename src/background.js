@@ -108,7 +108,7 @@ OBR.onReady(() => {
     },
   });
 
-  // GM-only right-click entry for SEPARATE on a single image token.
+  // GM-only right-click entry for SEPARATE on one or two image tokens.
   OBR.contextMenu.create({
     id: `${ID}/context-menu-separate`,
     icons: [

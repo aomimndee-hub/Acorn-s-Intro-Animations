@@ -122,6 +122,162 @@ function hearts(ctx, st, t, a) {
   ctx.restore();
 }
 
+/**
+ * 1: the token sits on a rock in still blue water. Its reflection ripples
+ * below the waterline, faint hearts drift in the water, grey clouds above.
+ */
+const ROCK = [[-1, 1], [-0.97, 0.55], [-0.86, 0.2], [-0.66, 0.02], [-0.4, -0.06], [-0.12, -0.1], [0.18, -0.08], [0.46, -0.02], [0.7, 0.12], [0.88, 0.36], [0.98, 0.7], [1, 1]];
+function lake(ctx, st, t) {
+  const { W, H } = st;
+  const hz = H * 0.6; // waterline
+  const z = 1 + prog(t, 0, 4.7) * 0.12; // a slow push in, centred on the waterline
+  // ---- above the water
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, hz);
+  ctx.clip();
+  const sky = ctx.createLinearGradient(0, 0, 0, hz);
+  sky.addColorStop(0, "#030208");
+  sky.addColorStop(0.55, "#0d0922");
+  sky.addColorStop(1, "#2a1d6a");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, hz);
+  if (st.plateGrey) {
+    ctx.globalAlpha = 0.5 * smooth(t, 1.6, 3.2);
+    ctx.drawImage(st.plateGrey, -W * 0.08 - t * W * 0.012, -H * 0.36, W * 1.2, H * 1.0);
+    ctx.globalAlpha = 1;
+  }
+  ctx.translate(W / 2, hz);
+  ctx.scale(z, z);
+  // a haze glowing along the horizon behind the rock
+  const haze = ctx.createLinearGradient(0, -H * 0.16, 0, 0);
+  haze.addColorStop(0, "rgba(90,70,220,0)");
+  haze.addColorStop(1, "rgba(120,95,255,0.28)");
+  ctx.fillStyle = haze;
+  ctx.fillRect(-W, -H * 0.16, W * 2, H * 0.16);
+  // the rock
+  const rw = W * 0.17;
+  const rt = -H * 0.17;
+  ctx.beginPath();
+  ROCK.forEach(([x, y], i) => {
+    const px = x * rw;
+    const py = rt + (y + 0.1) * (H * 0.17 + H * 0.015) / 1.1;
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  });
+  ctx.lineTo(rw, H * 0.02);
+  ctx.lineTo(-rw, H * 0.02);
+  ctx.closePath();
+  const rg = ctx.createLinearGradient(0, rt, 0, 0);
+  rg.addColorStop(0, "#1c1538");
+  rg.addColorStop(0.25, "#0c0819");
+  rg.addColorStop(1, "#06040c");
+  ctx.fillStyle = rg;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(170,150,255,0.16)";
+  ctx.lineWidth = Math.max(1, H * 0.003);
+  ctx.stroke();
+  // the token, sitting on top
+  const th = H * 0.36;
+  const ty = rt - th * 0.34;
+  const tok = st.tok;
+  if (tok) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.55 + 0.1 * Math.sin(t * 2.2);
+    const hs = th * tok.haloScale;
+    ctx.drawImage(tok.glow, -hs / 2, ty - hs / 2, hs, hs);
+    ctx.restore();
+    ctx.drawImage(tok.pink, -th / 2, ty - th / 2, th, th);
+  } else {
+    // no token: a small pink silhouette sitting there
+    ctx.fillStyle = "#c04a8c";
+    ctx.fillRect(-th * 0.16, ty - th * 0.1, th * 0.32, th * 0.34);
+    ctx.fillRect(-th * 0.1, ty - th * 0.34, th * 0.2, th * 0.22);
+  }
+  ctx.restore();
+  // ---- the water: the scene above, mirrored, rippling
+  const water = ctx.createLinearGradient(0, hz, 0, H);
+  water.addColorStop(0, "#2c34b8");
+  water.addColorStop(0.35, "#1a1f86");
+  water.addColorStop(1, "#06082a");
+  ctx.fillStyle = water;
+  ctx.fillRect(0, hz, W, H - hz);
+  const c = ctx.canvas;
+  const r = c.width / W;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 0.55;
+  const step = Math.max(2, Math.round(3 * r));
+  const top = Math.round(hz * r);
+  for (let y = top; y < c.height; y += step) {
+    const d = (y - top) / r; // depth below the waterline, CSS px
+    const sy = top - d * r * 1.05 - step;
+    if (sy < 0) break;
+    const amp = (1.5 + d * 0.05) * r;
+    const dx = Math.sin(d * 0.11 - t * 2.4) * amp + Math.sin(d * 0.037 + t * 1.3) * amp * 0.6;
+    ctx.drawImage(c, 0, sy, c.width, step, dx, y, c.width, step);
+  }
+  ctx.restore();
+  // tint the reflection blue and darken it with depth
+  ctx.save();
+  ctx.globalCompositeOperation = "multiply";
+  const tint = ctx.createLinearGradient(0, hz, 0, H);
+  tint.addColorStop(0, "#8a96ff");
+  tint.addColorStop(1, "#3a46c8");
+  ctx.fillStyle = tint;
+  ctx.fillRect(0, hz, W, H - hz);
+  ctx.globalCompositeOperation = "lighter";
+  // light glancing off the surface
+  for (let i = 0; i < 26; i++) {
+    const d = hash(i * 7) ** 1.6;
+    const y = hz + d * (H - hz);
+    const len = W * (0.04 + hash(i * 3) * 0.1) * (1 - d * 0.5);
+    const x = ((hash(i * 5) * W * 1.4 + t * W * 0.01 * (1 + hash(i))) % (W * 1.4)) - W * 0.2;
+    ctx.globalAlpha = (0.06 + 0.1 * (1 - d)) * (0.6 + 0.4 * Math.sin(t * 2 + i));
+    ctx.fillStyle = "#b8c4ff";
+    ctx.fillRect(x, y, len, Math.max(1, H * 0.0025));
+  }
+  // the bright waterline
+  const wl = ctx.createLinearGradient(0, hz - H * 0.01, 0, hz + H * 0.03);
+  wl.addColorStop(0, "rgba(140,130,255,0)");
+  wl.addColorStop(0.3, "rgba(150,140,255,0.16)");
+  wl.addColorStop(1, "rgba(120,110,255,0)");
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = wl;
+  ctx.fillRect(0, hz - H * 0.01, W, H * 0.04);
+  // faint hearts in the water, drifting and fading
+  for (let i = 0; i < 12; i++) {
+    const life = (t * (0.12 + hash(i * 3) * 0.08) + hash(i * 5)) % 1;
+    const x = W * (0.08 + hash(i * 7) * 0.84) + Math.sin(t * 0.7 + i * 2) * W * 0.015;
+    const y = hz + (H - hz) * (0.15 + hash(i * 11) * 0.8) - life * H * 0.05;
+    const sz = H * (0.018 + hash(i * 13) * 0.03) * (1 - (y - hz) / H * 0.3);
+    ctx.globalAlpha = Math.sin(life * Math.PI) * (0.1 + 0.12 * hash(i * 17)) * smooth(t, 0.8, 2.2);
+    ctx.fillStyle = i % 3 ? "#ff7fc8" : "#c9a4ff";
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1, 0.75); // seen through the water, a little flattened
+    heart2d(ctx, 0, 0, sz);
+    ctx.restore();
+  }
+  ctx.restore();
+  // low mist over the water
+  const mist = ctx.createLinearGradient(0, hz - H * 0.06, 0, hz + H * 0.08);
+  mist.addColorStop(0, "rgba(110,90,230,0)");
+  mist.addColorStop(0.5, "rgba(110,90,230,0.16)");
+  mist.addColorStop(1, "rgba(110,90,230,0)");
+  ctx.fillStyle = mist;
+  ctx.fillRect(0, hz - H * 0.06, W, H * 0.14);
+  // the light catching the token
+  const glint = smooth(t, 3.0, 3.3) * (1 - smooth(t, 4.2, 4.6));
+  if (glint > 0) star4(ctx, W * 0.53, hz - H * 0.2 * z, H * 0.08, glint * 0.8, 1.1);
+  scanlines(ctx, st, 0.15);
+  const dark = 1 - smooth(t, 0.4, 2.4);
+  if (dark > 0.01) {
+    ctx.fillStyle = `rgba(0,0,0,${dark})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
 /** 3: flying over pink clouds. */
 function clouds(ctx, st, t) {
   const { W, H, A } = st;
@@ -182,37 +338,65 @@ function starShot(ctx, st, t) {
   ctx.fillRect(0, 0, W, H);
   const cx = W * 0.5 + Math.sin(t * 0.7) * W * 0.03;
   const cy = H * 0.5 + Math.sin(t * 0.9) * H * 0.03;
-  // nebula: soft pink and violet clouds behind
+  // a faint colour wash: magenta above, deep blue below
+  const wash = ctx.createLinearGradient(0, 0, 0, H);
+  wash.addColorStop(0, "rgba(90,10,60,0.55)");
+  wash.addColorStop(0.5, "rgba(20,6,28,0)");
+  wash.addColorStop(1, "rgba(16,26,60,0.6)");
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, W, H);
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 0.45;
+  // the light pouring out: two copies of the ray texture, slowly turning and
+  // growing so the rays seem to stream outward
+  const pulse = 1 + beat(t) * 0.05;
+  for (let k = 0; k < 2; k++) {
+    const ph = (lt * 0.18 + k * 0.5) % 1;
+    const sc = H * (1.9 + ph * 1.1) * pulse;
+    ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.95;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(k * 1.7 + lt * 0.02);
+    ctx.drawImage(A.rays, -sc / 2, -sc / 2, sc, sc);
+    ctx.restore();
+  }
+  // smoke curling around the star
+  ctx.globalAlpha = 0.28;
   ctx.translate(cx, cy);
-  ctx.rotate(t * 0.06);
-  ctx.drawImage(A.nebula, -H * 1.0, -H * 1.0, H * 2.0, H * 2.0);
-  ctx.rotate(-t * 0.11);
-  ctx.globalAlpha = 0.25;
-  ctx.drawImage(A.nebula, -H * 0.7, -H * 0.7, H * 1.4, H * 1.4);
+  ctx.rotate(t * 0.12);
+  ctx.drawImage(A.nebula, -H * 0.42, -H * 0.42, H * 0.84, H * 0.84);
+  ctx.rotate(-t * 0.25);
+  ctx.globalAlpha = 0.2;
+  ctx.scale(1.3, 1);
+  ctx.drawImage(A.nebula, -H * 0.3, -H * 0.3, H * 0.6, H * 0.6);
   ctx.restore();
-  // rays streaming out of the centre
+  // a few fine streaks flying past
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   ctx.lineCap = "round";
-  for (let i = 0; i < 70; i++) {
-    const a = hash(i * 3) * TAU + Math.sin(t * 0.3 + i) * 0.05;
-    const sp = 0.25 + hash(i * 5) * 0.5;
+  for (let i = 0; i < 24; i++) {
+    const a = hash(i * 3) * TAU;
+    const sp = 0.3 + hash(i * 5) * 0.4;
     const k = (lt * sp + hash(i * 7)) % 1;
-    const r0 = H * (0.06 + k * 0.6);
-    const r1 = r0 + H * (0.05 + k * 0.25);
-    ctx.strokeStyle = i % 3 ? `rgba(220,80,190,${(1 - k) * 0.45})` : `rgba(140,150,255,${(1 - k) * 0.4})`;
-    ctx.lineWidth = 1 + (1 - k) * 2;
+    const r0 = H * (0.12 + k * 0.6);
+    const r1 = r0 + H * (0.04 + k * 0.12);
+    const below = Math.sin(a) > 0;
+    ctx.strokeStyle = below ? `rgba(150,170,235,${Math.sin(k * Math.PI) * 0.25})` : `rgba(240,90,190,${Math.sin(k * Math.PI) * 0.25})`;
+    ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
     ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
     ctx.stroke();
   }
+  // tiny stars in the dark
+  ctx.fillStyle = "#cfd6ff";
+  for (let i = 0; i < 40; i++) {
+    ctx.globalAlpha = 0.3 + 0.5 * hash(i * 41 + Math.floor(t * 3));
+    ctx.fillRect(hash(i * 43) * W, hash(i * 47) * H, 1.5, 1.5);
+  }
   // drifting droplets
   ctx.fillStyle = "rgba(255,150,220,0.85)";
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 7; i++) {
     const a = hash(i * 23) * TAU;
     const k = (lt * (0.08 + hash(i) * 0.08) + hash(i * 29)) % 1;
     const r = H * (0.1 + k * 0.5);
@@ -224,10 +408,10 @@ function starShot(ctx, st, t) {
   ctx.restore();
   // the star: a burst on arrival, a beat in its glow
   const burst = Math.exp(-lt / 0.35);
-  const size = H * (0.34 + burst * 0.5 + beat(t) * 0.05) * (1 + 0.04 * Math.sin(t * 3.1));
+  const size = H * (0.26 + burst * 0.3 + beat(t) * 0.04) * (1 + 0.04 * Math.sin(t * 3.1));
   const rot = -0.32 + Math.sin(t * 0.4) * 0.06;
   const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, H * 0.35);
-  glow.addColorStop(0, `rgba(255,170,235,${0.22 + burst * 0.2})`);
+  glow.addColorStop(0, `rgba(255,170,235,${0.14 + burst * 0.12})`);
   glow.addColorStop(1, "rgba(255,120,220,0)");
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -392,43 +576,7 @@ export function render(ctx, st, t) {
   ctx.fillRect(0, 0, W, H);
 
   if (t < 4.7) {
-    // purple fog, the figure rising into view, hearts drifting up
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#07040f");
-    bg.addColorStop(0.45, "#120a30");
-    bg.addColorStop(1, "#2c2380");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-    ctx.save();
-    ctx.globalAlpha = 0.55 * smooth(t, 2.2, 3.4);
-    if (st.plateGrey) ctx.drawImage(st.plateGrey, -W * 0.05 - t * W * 0.01, -H * 0.32, W * 1.15, H * 1.15);
-    else ctx.drawImage(st.A.cloudBand, -W * 0.2 - t * W * 0.01, -H * 0.12, W * 1.5, W * 0.54);
-    ctx.restore();
-    if (world) {
-      // the token stands where the pink figure would, the 3D fog drifting in front of it
-      const cv = world.render(W, H, st.dpr3, t, "fog", prog(t, 0.4, 4.7), !!st.tok);
-      if (st.tok) drawToken(ctx, st, world, "fog", t);
-      ctx.drawImage(cv, 0, 0, W, H);
-    }
-    // the fog bank: bright at its top edge, a flat horizon, as in the original
-    const fogTop = H * lerp(0.62, 0.52, smooth(t, 0.5, 4.5));
-    const fg = ctx.createLinearGradient(0, fogTop - H * 0.04, 0, H);
-    fg.addColorStop(0, "rgba(90,70,220,0)");
-    fg.addColorStop(0.08, "rgba(110,90,240,0.38)");
-    fg.addColorStop(0.5, "rgba(70,55,190,0.5)");
-    fg.addColorStop(1, "rgba(35,25,120,0.7)");
-    ctx.fillStyle = fg;
-    ctx.fillRect(0, fogTop - H * 0.04, W, H);
-    hearts(ctx, st, t, smooth(t, 0.8, 2.2));
-    // the light streak across the figure's arm
-    const glint = smooth(t, 3.0, 3.3) * (1 - smooth(t, 4.2, 4.6));
-    if (glint > 0) star4(ctx, W * 0.52, H * 0.5, H * 0.08, glint * 0.8, 1.1);
-    scanlines(ctx, st, 0.18);
-    const dark = 1 - smooth(t, 0.3, 2.4);
-    if (dark > 0.01) {
-      ctx.fillStyle = `rgba(0,0,0,${dark})`;
-      ctx.fillRect(0, 0, W, H);
-    }
+    lake(ctx, st, t);
   } else if (t < 5.37) {
     lyric(ctx, st, "Gosh, I hate you.", smooth(t, 4.7, 4.78));
   } else if (t < 7.73) {
@@ -441,15 +589,16 @@ export function render(ctx, st, t) {
     lyric(ctx, st, "...PLEASE COME BACK", 1, true);
   } else if (t < 10.13) {
     // pink below, blue tumbling away above
-    const bg = ctx.createRadialGradient(W * 0.55, H * 0.45, 0, W * 0.55, H * 0.45, W * 0.7);
-    bg.addColorStop(0, "#4a1f7a");
-    bg.addColorStop(0.6, "#1c0c38");
-    bg.addColorStop(1, "#06030e");
+    const bg = ctx.createLinearGradient(0, H, W, 0);
+    bg.addColorStop(0, "#7a1468");
+    bg.addColorStop(0.35, "#2a0b3c");
+    bg.addColorStop(0.6, "#0a0616");
+    bg.addColorStop(1, "#16246a");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.45;
+    ctx.globalAlpha = 0.18;
     ctx.drawImage(st.A.nebula, W * 0.1, -H * 0.2, W * 0.9, H * 1.4);
     ctx.restore();
     halftone(ctx, st, 0, H * 0.18, "rgba(255,90,190,1)", 0.4);
@@ -630,5 +779,38 @@ export function buildArt() {
     }
   }
   nx.putImageData(nimg, 0, 0);
-  return { cloudBand, nebula };
+  // the light pouring out of the star: thousands of fine soft rays, pink above
+  // and blue-grey below, brightest a little way out from the centre
+  const R = 512;
+  const fbm3 = makeNoise(53);
+  const rays = document.createElement("canvas");
+  rays.width = rays.height = R;
+  const rx = rays.getContext("2d");
+  const rimg = rx.createImageData(R, R);
+  for (let y = 0; y < R; y++) {
+    for (let x = 0; x < R; x++) {
+      const dx = x / R - 0.5;
+      const dy = y / R - 0.5;
+      const r = Math.hypot(dx, dy) * 2; // 0 centre .. 1 edge
+      if (r > 1) continue;
+      const a = (Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2); // 0..1, seam on the left
+      const fine = fbm3(a * 260, 0.3, 2);
+      const broad = fbm3(a * 24, 4.1, 3);
+      // each ray fades at its own length
+      const reach = 0.35 + broad * 0.9;
+      const streak = Math.max(0, fine - 0.38) * 2.6 * (0.4 + broad);
+      const inner = Math.min(1, Math.max(0, (r - 0.03) / 0.12));
+      const fall = Math.exp(-r / (0.22 * reach)) * (1 - r);
+      const glow = Math.exp(-r / 0.18) * 0.35; // a soft haze under the rays
+      const v = Math.min(1, streak * fall * 1.6 * inner + glow * inner);
+      const down = (dy / (r / 2 + 1e-6) + 1) / 2; // 0 top .. 1 bottom
+      const i = (y * R + x) * 4;
+      rimg.data[i] = 235 - 130 * down;
+      rimg.data[i + 1] = 70 + 70 * down;
+      rimg.data[i + 2] = 190 + 30 * down;
+      rimg.data[i + 3] = 255 * v;
+    }
+  }
+  rx.putImageData(rimg, 0, 0);
+  return { cloudBand, nebula, rays };
 }

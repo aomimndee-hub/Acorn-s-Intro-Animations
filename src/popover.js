@@ -7,7 +7,10 @@ import {
 const $ = (id) => document.getElementById(id);
 const TEAM_SIZE = 4;
 let current = null; // first selected image item
-let second = null; // second selected image item (SEPARATE's blue figure)
+let second = null; // second selected image item
+let sepPink = null; // SEPARATE: the pink figure's token
+let sepBlue = null; // SEPARATE: the blue figure's token (optional)
+let sepCards = null;
 let team = Array(TEAM_SIZE).fill(null);
 let leadIndex = 0;
 let target = null;
@@ -38,12 +41,14 @@ function updateControls() {
   const sort = mode() === "sortilege";
   $("subtitleField").hidden = anchor || spica || sort || mode() === "compass" || mode() === "star" || mode() === "forsaken" || mode() === "eye" || mode() === "separate";
   $("forsakenFields").hidden = mode() !== "forsaken";
+  $("separateFields").hidden = mode() !== "separate";
+  $("preview").hidden = mode() === "separate";
   $("titleField").hidden = !(anchor || spica || sort);
   // no token for the Sortilege opening: hide the token-only fields
   const noToken = !!animationById(mode()).noToken;
   const optional = !!animationById(mode()).optionalToken;
-  $("preview").hidden = noToken && !optional;
-  $("name").closest("label").hidden = noToken && !optional;
+  if (mode() !== "separate") $("preview").hidden = noToken && !optional;
+  $("name").closest("label").hidden = (noToken && !optional) || mode() === "separate";
   $("reveal").closest("label").hidden = noToken;
   // Anchor, Spica and Sortilege keep separate title texts in the same field
   const key = sort ? "sortTitle" : spica ? "spicaTitle" : "title";
@@ -56,9 +61,9 @@ function updateControls() {
   $("hint").innerHTML = assault
     ? "Tip: select 2–5 tokens. <b>First = lead, last = target.</b> Click any card to replace it with the selected token."
     : mode() === "separate"
-    ? "Tip: select 1 or 2 tokens. <b>First = the pink figure, second = the blue one</b> (without a second, the blue figure stays a Roblox figure)."
+    ? "Tip: select a token on the map, then click <b>Pink</b> or <b>Blue</b> to put it there. Shift-click two tokens to fill both at once. You can also right-click 1–2 tokens → <b>SEPARATE</b>."
     : `Tip: you can also right-click a token → <b>${animationById(mode()).label}</b>.`;
-  const ready = animationById(mode()).maintenance ? false : assault ? team.some(Boolean) && !!target : animationById(mode()).noToken || !!current;
+  const ready = animationById(mode()).maintenance ? false : mode() === "separate" ? !!(sepPink || current) : assault ? team.some(Boolean) && !!target : animationById(mode()).noToken || !!current;
   $("play").disabled = $("preview-btn").disabled = !ready;
 }
 
@@ -140,6 +145,34 @@ function makeCard(label, onAssign, onClear) {
   return { root, img, name, clear };
 }
 
+function showSep() {
+  if (!sepCards) return;
+  paintCard(sepCards[0], sepPink);
+  paintCard(sepCards[1], sepBlue);
+  updateControls();
+}
+
+function buildSepCards() {
+  const pick = (which) => () => {
+    if (!current) return;
+    if (which === 0) {
+      if (sepBlue?.id === current.id) sepBlue = sepPink;
+      sepPink = current;
+    } else {
+      if (sepPink?.id === current.id) sepPink = sepBlue;
+      sepBlue = current;
+    }
+    showSep();
+  };
+  sepCards = [
+    makeCard("Pink (player 1)", pick(0), () => { sepPink = null; showSep(); }),
+    makeCard("Blue (player 2)", pick(1), () => { sepBlue = null; showSep(); }),
+  ];
+  sepCards[0].root.style.borderColor = "rgba(255,90,180,0.7)";
+  sepCards[1].root.style.borderColor = "rgba(110,140,255,0.8)";
+  $("sepGrid").append(sepCards[0].root, sepCards[1].root);
+}
+
 let targetCard = null;
 function buildCards() {
   for (let i = 0; i < TEAM_SIZE; i++) {
@@ -182,6 +215,15 @@ async function refreshSelection() {
   const key = images.map((i) => i.id).join(",");
   if (key !== lastSelection) {
     lastSelection = key;
+    // SEPARATE: one token fills the empty slot (pink first), two fill both
+    if (images.length >= 2) {
+      sepPink = images[0];
+      sepBlue = images[1];
+    } else if (images.length === 1) {
+      if (!sepPink) sepPink = images[0];
+      else if (!sepBlue && sepPink.id !== images[0].id) sepBlue = images[0];
+    }
+    showSep();
     if (images.length >= 2) {
       const members = images.slice(0, -1).slice(0, TEAM_SIZE);
       team = Array.from({ length: TEAM_SIZE }, (_, i) => members[i] || null);
@@ -228,17 +270,19 @@ async function play(destination) {
     await OBR.broadcast.sendMessage(CHANNEL, payload, { destination });
     return;
   }
-  if (!current) return;
   if (mode() === "separate") {
+    const pink = sepPink || current;
+    if (!pink) return;
+    const blue = sepBlue && sepBlue.id !== pink.id ? sepBlue : null;
     const settings = saveSettings({ reveal: $("reveal").checked });
-    const payload = separatePayload(current, {
-      name: $("name").value.trim() || tokenName(current),
+    const payload = separatePayload(pink, {
       reveal: destination === "ALL" && settings.reveal,
       revealBy: OBR.player.id,
-    }, second);
+    }, blue);
     await OBR.broadcast.sendMessage(CHANNEL, payload, { destination });
     return;
   }
+  if (!current) return;
   if (mode() === "forsaken") {
     const settings = saveSettings({
       reveal: $("reveal").checked,
@@ -328,6 +372,7 @@ OBR.onReady(async () => {
 
   const s = loadSettings();
   buildCards();
+  buildSepCards();
   for (const a of ANIMATIONS) {
     const o = new Option(a.maintenance ? `${a.label} (under maintenance)` : a.label, a.id);
     o.disabled = !!a.maintenance;
