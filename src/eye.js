@@ -60,11 +60,19 @@ function resize() {
   state.dpr3 = Math.min(dpr, 1);
 }
 
-function loadImage(url) {
+/** Loads an image, giving up after `ms` so a slow file can never hold the page. */
+function loadImage(url, ms = 8000) {
   return new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    const timer = setTimeout(() => resolve(null), ms);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      resolve(null);
+    };
     img.src = url;
   });
 }
@@ -178,17 +186,31 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
-async function begin() {
+/**
+ * Starts the picture at once and never waits on the sound: some phones never
+ * answer play() without a tap. If the song starts, the clock follows it; if it
+ * is refused, the first tap brings it in at the right spot.
+ */
+function begin() {
   gate.hidden = true;
   audio.currentTime = 0;
-  try {
-    await audio.play();
-    audioOk = true;
-  } catch {
-    audioOk = false;
-  }
   anchorTime = performance.now();
-  requestAnimationFrame(frame);  if (!audioOk) joinSoundOnTouch();
+  requestAnimationFrame(frame);
+  let p;
+  try {
+    p = audio.play();
+  } catch {
+    p = Promise.reject();
+  }
+  Promise.resolve(p).then(
+    () => {
+      // if the start was late, line the song up with the picture
+      const at = (performance.now() - anchorTime) / 1000;
+      if (Math.abs(audio.currentTime - at) > 0.15) audio.currentTime = at;
+      audioOk = true;
+    },
+    () => joinSoundOnTouch(),
+  );
 }
 
 /** Without autoplay the picture runs alone; the first tap or key brings the song in at the right spot. */
@@ -212,7 +234,7 @@ function waitForAudio() {
     if (audio.readyState >= 3) return resolve();
     audio.addEventListener("canplaythrough", resolve, { once: true });
     audio.addEventListener("error", resolve, { once: true });
-    setTimeout(resolve, 7000);
+    setTimeout(resolve, 3500);
   });
 }
 
@@ -221,12 +243,15 @@ async function boot() {
   addEventListener("resize", resize);
   skip.addEventListener("click", finish);
   addEventListener("keydown", (e) => e.key === "Escape" && finish());
-  if (inOBR) await new Promise((r) => OBR.onReady(r));
+  if (inOBR) await Promise.race([new Promise((r) => OBR.onReady(r)), new Promise((r) => setTimeout(r, 4000))]);
 
   await Promise.all([loadFonts(), waitForAudio()]);
   state.atlas = await loadImage(`${BASE}eye/eye-atlas.jpg`);
-  // the token's shadow: a soft grey ghost of its image, made once
-  if (payload.imageUrl) state.shade = shadeOf(await loadImage(payload.imageUrl));
+  // the token's shadow is only needed at the very end: load it in the background
+  if (payload.imageUrl) {
+    const shade = loadImage(payload.imageUrl, 15000).then((img) => (state.shade = shadeOf(img)));
+    if (params.has("seek")) await shade;
+  }
   state.grain = grain();
   for (const t of [2, 4, 9, 14, 18, 21]) render(ctx, state, t);
   ctx.fillStyle = "#000";
@@ -247,14 +272,7 @@ async function boot() {
     return;
   }
 
-  try {
-    await audio.play();
-    audio.pause();
-    begin();
-  } catch {
-    // autoplay blocked: play anyway, silently; the sound joins on the first tap
-    begin();
-  }
+  begin();
 }
 
 boot();
