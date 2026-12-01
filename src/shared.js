@@ -66,6 +66,13 @@ export const ANIMATIONS = [
     page: "star.html",
   },
   {
+    id: "eye",
+    label: "????",
+    description: "An eye in the dark and lines of redacted text. No token needed (about 23 s).",
+    page: "eye.html",
+    noToken: true,
+  },
+  {
     id: "forsaken",
     label: "Rochas313",
     description: "3D Roblox cutscene to the FORSAKEN cover: the tree Nosoi spreads in red. The player is the infected one or the one it calls (about 88 s).",

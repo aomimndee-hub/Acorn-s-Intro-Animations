@@ -92,6 +92,9 @@ The GM chooses the animation from the **Animation** menu in the popover.
   The lyric lines live in `LYRICS` in `src/star/scene.js`: they are timed to the vocal phrases, and the words
   are stand-ins until the real lyrics are added. Music: `public/audio/star.mp3`.
   (ตามสตอรี่บอร์ด: ขนนก, ยาน space colony 3D, ดวงจันทร์, แถบดำ+แฟลช, token ลอยในอวกาศ; เนื้อเพลงแก้ได้ที่ LYRICS)
+- **????:** a 23 s opening with no token: a real eye in the dark (footage packed into
+  `public/eye/eye-atlas.jpg`) that wakes and looks around, with redacted lines of glowing "#####" over it, timed
+  to the storyboard. Music: `public/audio/eye.mp3`.
 - **Rochas313:** an 88 s cutscene to the FORSAKEN cover in a 3D Roblox world (`src/forsaken/world.js`): Rochas313 and
   Cappy0 are their real avatars exported from Roblox Studio (limbs rounded), the noob stays blocky, and Nosoi
   is the real tree model, on the floating island from the map. On "how useful you'll turn out to our colony" Rochas
