@@ -123,155 +123,178 @@ function hearts(ctx, st, t, a) {
 }
 
 /**
- * 1: the token sits on a rock in still blue water. Its reflection ripples
- * below the waterline, faint hearts drift in the water, grey clouds above.
+ * 1: the camera starts under the water, looking down at the dark shape of the
+ * token's reflection with faint hearts drifting in the water, then tilts up
+ * through the purple mist on the surface to the token sitting on its rock,
+ * seen against a magenta sky with pink clouds.
  */
-const ROCK = [[-1, 1], [-0.97, 0.55], [-0.86, 0.2], [-0.66, 0.02], [-0.4, -0.06], [-0.12, -0.1], [0.18, -0.08], [0.46, -0.02], [0.7, 0.12], [0.88, 0.36], [0.98, 0.7], [1, 1]];
 function lake(ctx, st, t) {
   const { W, H } = st;
-  const hz = H * 0.6; // waterline
-  const z = 1 + prog(t, 0, 4.7) * 0.12; // a slow push in, centred on the waterline
-  // ---- above the water
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, W, hz);
-  ctx.clip();
-  const sky = ctx.createLinearGradient(0, 0, 0, hz);
-  sky.addColorStop(0, "#030208");
-  sky.addColorStop(0.55, "#0d0922");
-  sky.addColorStop(1, "#2a1d6a");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, hz);
-  if (st.plateGrey) {
-    ctx.globalAlpha = 0.5 * smooth(t, 1.6, 3.2);
-    ctx.drawImage(st.plateGrey, -W * 0.08 - t * W * 0.012, -H * 0.36, W * 1.2, H * 1.0);
-    ctx.globalAlpha = 1;
-  }
-  ctx.translate(W / 2, hz);
-  ctx.scale(z, z);
-  // a haze glowing along the horizon behind the rock
-  const haze = ctx.createLinearGradient(0, -H * 0.16, 0, 0);
-  haze.addColorStop(0, "rgba(90,70,220,0)");
-  haze.addColorStop(1, "rgba(120,95,255,0.28)");
-  ctx.fillStyle = haze;
-  ctx.fillRect(-W, -H * 0.16, W * 2, H * 0.16);
-  // the rock
-  const rw = W * 0.17;
-  const rt = -H * 0.17;
-  ctx.beginPath();
-  ROCK.forEach(([x, y], i) => {
-    const px = x * rw;
-    const py = rt + (y + 0.1) * (H * 0.17 + H * 0.015) / 1.1;
-    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-  });
-  ctx.lineTo(rw, H * 0.02);
-  ctx.lineTo(-rw, H * 0.02);
-  ctx.closePath();
-  const rg = ctx.createLinearGradient(0, rt, 0, 0);
-  rg.addColorStop(0, "#1c1538");
-  rg.addColorStop(0.25, "#0c0819");
-  rg.addColorStop(1, "#06040c");
-  ctx.fillStyle = rg;
-  ctx.fill();
-  ctx.strokeStyle = "rgba(170,150,255,0.16)";
-  ctx.lineWidth = Math.max(1, H * 0.003);
-  ctx.stroke();
-  // the token, sitting on top
-  const th = H * 0.36;
-  const ty = rt - th * 0.34;
+  // camera: oy is how far below the final framing it looks (in screen heights)
+  const tilt = smooth(t, 0.9, 3.5);
+  const oy = (1 - tilt) * 1.45 * H;
+  const zoom = 1.08 - tilt * 0.08 + prog(t, 3.5, 4.7) * 0.03;
   const tok = st.tok;
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(zoom, zoom);
+  ctx.rotate((1 - tilt) * 0.04);
+  ctx.translate(-W / 2, -H / 2 - oy);
+
+  // ---- the sky (final framing: 0 .. 0.6 H)
+  const mag = smooth(t, 3.0, 4.6);
+  const sky = ctx.createLinearGradient(0, -H * 0.2, 0, H * 0.6);
+  sky.addColorStop(0, `rgb(${90 + mag * 60},${8 + mag * 6},${70 + mag * 30})`);
+  sky.addColorStop(0.35, "#2a0828");
+  sky.addColorStop(0.7, "#050208");
+  sky.addColorStop(1, "#040208");
+  ctx.fillStyle = sky;
+  ctx.fillRect(-W * 0.2, -H * 0.3, W * 1.4, H * 0.95);
+  if (st.plate) {
+    // the pink clouds, greyer at first and pinker as the sky lights up
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    ctx.filter = `saturate(${0.45 + mag * 0.55}) brightness(${0.75 + mag * 0.2})`;
+    const cw = W * 1.25;
+    ctx.drawImage(st.plate, 0, 0, st.plate.width, st.plate.height * 0.62, -W * 0.12 - t * W * 0.01, -H * 0.18, cw, H * 0.6);
+    ctx.restore();
+    // fade the bottom of the clouds into the dark band
+    const fade = ctx.createLinearGradient(0, H * 0.22, 0, H * 0.46);
+    fade.addColorStop(0, "rgba(5,2,8,0)");
+    fade.addColorStop(1, "rgba(5,2,8,1)");
+    ctx.fillStyle = fade;
+    ctx.fillRect(-W * 0.2, H * 0.22, W * 1.4, H * 0.3);
+  }
+  halftone(ctx, st, -H * 0.05, H * 0.12, "rgba(255,90,200,1)", 0.25 * mag);
+  for (let i = 0; i < 5; i++) {
+    const tw = Math.max(0, Math.sin(t * 2.3 + i * 2.1));
+    star4(ctx, W * (0.1 + hash(i * 61) * 0.8), H * (0.02 + hash(i * 67) * 0.3), H * (0.01 + tw * 0.018), mag * (0.4 + tw * 0.6), 0, "255,190,240");
+  }
+
+  // ---- the rock and the token sitting on it (seen from behind)
+  const th = H * 0.56;
+  const tcx = W * 0.5;
+  const tcy = H * 0.47;
+  ctx.fillStyle = "#0b0716";
+  ctx.beginPath();
+  ctx.ellipse(tcx, H * 0.8, W * 0.17, H * 0.12, 0, Math.PI, 0);
+  ctx.lineTo(tcx + W * 0.17, H * 1.0);
+  ctx.lineTo(tcx - W * 0.17, H * 1.0);
+  ctx.fill();
   if (tok) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.55 + 0.1 * Math.sin(t * 2.2);
+    ctx.globalAlpha = 0.35;
     const hs = th * tok.haloScale;
-    ctx.drawImage(tok.glow, -hs / 2, ty - hs / 2, hs, hs);
+    ctx.drawImage(tok.glow, tcx - hs / 2, tcy - hs / 2, hs, hs);
     ctx.restore();
-    ctx.drawImage(tok.pink, -th / 2, ty - th / 2, th, th);
+    ctx.drawImage(tok.pink, tcx - th / 2, tcy - th / 2, th, th);
+    // a cold light along one edge, like the glint on the figure's arm
+    const glint = smooth(t, 3.0, 3.4);
+    if (glint > 0) star4(ctx, tcx + th * 0.08, tcy + th * 0.02, H * 0.06, glint * 0.7, 1.2);
   } else {
-    // no token: a small pink silhouette sitting there
     ctx.fillStyle = "#c04a8c";
-    ctx.fillRect(-th * 0.16, ty - th * 0.1, th * 0.32, th * 0.34);
-    ctx.fillRect(-th * 0.1, ty - th * 0.34, th * 0.2, th * 0.22);
+    ctx.fillRect(tcx - th * 0.16, tcy - th * 0.05, th * 0.32, th * 0.34);
+    ctx.fillRect(tcx - th * 0.08, tcy - th * 0.28, th * 0.16, th * 0.2);
   }
-  ctx.restore();
-  // ---- the water: the scene above, mirrored, rippling
-  const water = ctx.createLinearGradient(0, hz, 0, H);
-  water.addColorStop(0, "#2c34b8");
-  water.addColorStop(0.35, "#1a1f86");
-  water.addColorStop(1, "#06082a");
-  ctx.fillStyle = water;
-  ctx.fillRect(0, hz, W, H - hz);
-  const c = ctx.canvas;
-  const r = c.width / W;
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = 0.55;
-  const step = Math.max(2, Math.round(3 * r));
-  const top = Math.round(hz * r);
-  for (let y = top; y < c.height; y += step) {
-    const d = (y - top) / r; // depth below the waterline, CSS px
-    const sy = top - d * r * 1.05 - step;
-    if (sy < 0) break;
-    const amp = (1.5 + d * 0.05) * r;
-    const dx = Math.sin(d * 0.11 - t * 2.4) * amp + Math.sin(d * 0.037 + t * 1.3) * amp * 0.6;
-    ctx.drawImage(c, 0, sy, c.width, step, dx, y, c.width, step);
+
+  // ---- under the water (final framing: below 0.62 H)
+  const wTop = H * 0.62;
+  const deep = ctx.createLinearGradient(0, wTop, 0, H * 2.6);
+  deep.addColorStop(0, "rgba(46,26,110,0.6)");
+  deep.addColorStop(0.2, "rgba(30,16,80,0.95)");
+  deep.addColorStop(0.6, "#120934");
+  deep.addColorStop(1, "#060314");
+  ctx.fillStyle = deep;
+  ctx.fillRect(-W * 0.2, wTop, W * 1.4, H * 2.1);
+  // the token's dark reflection, hanging under the surface, rippling
+  if (tok) {
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.filter = "brightness(0.18) saturate(0.5)";
+    const S = tok.pink.width;
+    const rows = 40;
+    const rh = (th * 1.5) / rows;
+    for (let r = 0; r < rows; r++) {
+      const dy = r * rh;
+      const dx = Math.sin(r * 0.5 - t * 2.2) * W * 0.004 * (1 + r / rows);
+      // flipped: the bottom of the image first
+      const sy = S - ((r + 1) / rows) * S;
+      ctx.drawImage(tok.pink, 0, sy, S, S / rows, tcx - th * 0.75 + dx, wTop + H * 0.18 + dy, th * 1.5, rh + 1);
+    }
+    ctx.restore();
   }
-  ctx.restore();
-  // tint the reflection blue and darken it with depth
+  // shafts of light falling slantwise through the water
   ctx.save();
-  ctx.globalCompositeOperation = "multiply";
-  const tint = ctx.createLinearGradient(0, hz, 0, H);
-  tint.addColorStop(0, "#8a96ff");
-  tint.addColorStop(1, "#3a46c8");
-  ctx.fillStyle = tint;
-  ctx.fillRect(0, hz, W, H - hz);
   ctx.globalCompositeOperation = "lighter";
-  // light glancing off the surface
-  for (let i = 0; i < 26; i++) {
-    const d = hash(i * 7) ** 1.6;
-    const y = hz + d * (H - hz);
-    const len = W * (0.04 + hash(i * 3) * 0.1) * (1 - d * 0.5);
-    const x = ((hash(i * 5) * W * 1.4 + t * W * 0.01 * (1 + hash(i))) % (W * 1.4)) - W * 0.2;
-    ctx.globalAlpha = (0.06 + 0.1 * (1 - d)) * (0.6 + 0.4 * Math.sin(t * 2 + i));
-    ctx.fillStyle = "#b8c4ff";
-    ctx.fillRect(x, y, len, Math.max(1, H * 0.0025));
+  for (let i = 0; i < 5; i++) {
+    const x0 = W * (0.02 + i * 0.1 + hash(i * 3) * 0.05);
+    const g = ctx.createLinearGradient(x0, H * 1.0, x0 + W * 0.25, H * 2.3);
+    const a = 0.035 + 0.025 * Math.sin(t * 1.3 + i);
+    g.addColorStop(0, "rgba(170,160,255,0)");
+    g.addColorStop(0.5, `rgba(170,160,255,${a})`);
+    g.addColorStop(1, "rgba(170,160,255,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x0 + W * 0.2, H * 1.0);
+    ctx.lineTo(x0 + W * 0.24, H * 1.0);
+    ctx.lineTo(x0 + W * 0.02, H * 2.4);
+    ctx.lineTo(x0 - W * 0.04, H * 2.4);
+    ctx.fill();
   }
-  // the bright waterline
-  const wl = ctx.createLinearGradient(0, hz - H * 0.01, 0, hz + H * 0.03);
-  wl.addColorStop(0, "rgba(140,130,255,0)");
-  wl.addColorStop(0.3, "rgba(150,140,255,0.16)");
-  wl.addColorStop(1, "rgba(120,110,255,0)");
+  ctx.restore();
+  // faint hearts drifting in the water
+  for (let i = 0; i < 14; i++) {
+    const life = (t * (0.1 + hash(i * 3) * 0.07) + hash(i * 5)) % 1;
+    const x = W * (0.12 + hash(i * 7) * 0.76) + Math.sin(t * 0.7 + i * 2) * W * 0.012;
+    const y = H * (0.75 + hash(i * 11) * 1.6) - life * H * 0.12;
+    const sz = H * (0.03 + hash(i * 13) * 0.045);
+    ctx.globalAlpha = Math.sin(life * Math.PI) * (0.18 + 0.14 * hash(i * 17)) * smooth(t, 0.6, 1.6);
+    ctx.fillStyle = i % 4 ? "#d0408e" : "#9a5ad8";
+    heart2d(ctx, x, y, sz);
+  }
   ctx.globalAlpha = 1;
-  ctx.fillStyle = wl;
-  ctx.fillRect(0, hz - H * 0.01, W, H * 0.04);
-  // faint hearts in the water, drifting and fading
-  for (let i = 0; i < 12; i++) {
-    const life = (t * (0.12 + hash(i * 3) * 0.08) + hash(i * 5)) % 1;
-    const x = W * (0.08 + hash(i * 7) * 0.84) + Math.sin(t * 0.7 + i * 2) * W * 0.015;
-    const y = hz + (H - hz) * (0.15 + hash(i * 11) * 0.8) - life * H * 0.05;
-    const sz = H * (0.018 + hash(i * 13) * 0.03) * (1 - (y - hz) / H * 0.3);
-    ctx.globalAlpha = Math.sin(life * Math.PI) * (0.1 + 0.12 * hash(i * 17)) * smooth(t, 0.8, 2.2);
-    ctx.fillStyle = i % 3 ? "#ff7fc8" : "#c9a4ff";
+  // the mist lying on the surface: soft-edged, lighter purple, over the token's legs
+  const mist = ctx.createLinearGradient(0, H * 0.55, 0, H * 1.25);
+  mist.addColorStop(0, "rgba(70,50,170,0)");
+  mist.addColorStop(0.15, "rgba(84,46,165,0.45)");
+  mist.addColorStop(0.4, "rgba(74,40,155,0.7)");
+  mist.addColorStop(0.75, "rgba(56,30,130,0.55)");
+  mist.addColorStop(1, "rgba(40,26,110,0)");
+  ctx.fillStyle = mist;
+  ctx.fillRect(-W * 0.2, H * 0.55, W * 1.4, H * 0.7);
+  // drifting wisps
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 6; i++) {
+    const x = ((hash(i * 9) * W * 1.6 + t * W * 0.02 * (0.5 + hash(i))) % (W * 1.6)) - W * 0.3;
+    const y = H * (0.58 + hash(i * 13) * 0.3);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, W * 0.22);
+    g.addColorStop(0, "rgba(110,90,220,0.07)");
+    g.addColorStop(1, "rgba(110,90,220,0)");
+    ctx.fillStyle = g;
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(1, 0.75); // seen through the water, a little flattened
-    heart2d(ctx, 0, 0, sz);
+    ctx.scale(1, 0.25);
+    ctx.translate(-x, -y);
+    ctx.fillRect(x - W * 0.22, y - W * 0.22, W * 0.44, W * 0.44);
     ctx.restore();
   }
   ctx.restore();
-  // low mist over the water
-  const mist = ctx.createLinearGradient(0, hz - H * 0.06, 0, hz + H * 0.08);
-  mist.addColorStop(0, "rgba(110,90,230,0)");
-  mist.addColorStop(0.5, "rgba(110,90,230,0.16)");
-  mist.addColorStop(1, "rgba(110,90,230,0)");
-  ctx.fillStyle = mist;
-  ctx.fillRect(0, hz - H * 0.06, W, H * 0.14);
-  // the light catching the token
-  const glint = smooth(t, 3.0, 3.3) * (1 - smooth(t, 4.2, 4.6));
-  if (glint > 0) star4(ctx, W * 0.53, hz - H * 0.2 * z, H * 0.08, glint * 0.8, 1.1);
+  ctx.restore();
+
+  // thin black bars top and bottom, a soft vignette, scanlines, the fade from black
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.75);
+  v.addColorStop(0, "rgba(0,0,0,0)");
+  v.addColorStop(1, "rgba(0,0,0,0.55)");
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#000";
+  const bar = H * 0.022 * smooth(t, 1.9, 2.3);
+  ctx.fillRect(0, 0, W, bar);
+  ctx.fillRect(0, H - bar, W, bar);
   scanlines(ctx, st, 0.15);
-  const dark = 1 - smooth(t, 0.4, 2.4);
+  const dark = 1 - smooth(t, 0.6, 2.0);
   if (dark > 0.01) {
     ctx.fillStyle = `rgba(0,0,0,${dark})`;
     ctx.fillRect(0, 0, W, H);
@@ -340,9 +363,9 @@ function starShot(ctx, st, t) {
   const cy = H * 0.5 + Math.sin(t * 0.9) * H * 0.03;
   // a faint colour wash: magenta above, deep blue below
   const wash = ctx.createLinearGradient(0, 0, 0, H);
-  wash.addColorStop(0, "rgba(90,10,60,0.55)");
+  wash.addColorStop(0, "rgba(90,10,60,0.3)");
   wash.addColorStop(0.5, "rgba(20,6,28,0)");
-  wash.addColorStop(1, "rgba(16,26,60,0.6)");
+  wash.addColorStop(1, "rgba(16,26,60,0.4)");
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, W, H);
   ctx.save();
@@ -457,9 +480,10 @@ function chrome(ctx, st, str, x, y, size, palette, t, flare) {
   fg.addColorStop(0.5, flare);
   fg.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = fg;
-  ctx.fillRect(x - fw, y - size * 0.035, fw * 2, size * 0.07);
+  ctx.fillRect(x - fw, y - size * 0.05, fw * 2, size * 0.1);
+  ctx.fillRect(x - fw * 0.5, y - size * 0.015, fw, size * 0.03);
   const core = ctx.createRadialGradient(x - size * 0.6, y, 0, x - size * 0.6, y, size * 0.6);
-  core.addColorStop(0, "rgba(255,255,255,0.8)");
+  core.addColorStop(0, "rgba(255,255,255,0.35)");
   core.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = core;
   ctx.fillRect(x - size * 1.2, y - size * 0.6, size * 1.2, size * 1.2);
@@ -468,47 +492,104 @@ function chrome(ctx, st, str, x, y, size, palette, t, flare) {
 
 function titleOverlay(ctx, st, t) {
   const { W, H } = st;
-  // diagonal speed streaks
+  // colour: a magenta haze on the left, a deep blue glow low on the right,
+  // a black void through the middle
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  const dark = ctx.createRadialGradient(W * 0.5, H * 0.5, 0, W * 0.5, H * 0.5, W * 0.45);
-  dark.addColorStop(0, "rgba(0,0,0,0.55)");
-  dark.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = dark;
-  ctx.globalCompositeOperation = "source-over";
+  const lg = ctx.createRadialGradient(0, H * 0.55, 0, 0, H * 0.55, W * 0.45);
+  lg.addColorStop(0, "rgba(210,40,140,0.45)");
+  lg.addColorStop(1, "rgba(210,40,140,0)");
+  ctx.fillStyle = lg;
   ctx.fillRect(0, 0, W, H);
-  ctx.globalCompositeOperation = "lighter";
-  ctx.strokeStyle = "rgba(230,210,255,0.5)";
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  for (let i = 0; i < 60; i++) {
-    const k = (t * (0.35 + hash(i) * 0.3) + hash(i * 3)) % 1;
-    const x = W * (-0.1 + k * 1.2);
-    const y = H * (0.1 + hash(i * 7) * 0.8) + k * H * 0.4;
-    ctx.moveTo(x, y);
-    ctx.lineTo(x - W * 0.07, y - H * 0.04);
+  const rg = ctx.createRadialGradient(W, H, 0, W, H, W * 0.5);
+  rg.addColorStop(0, "rgba(70,80,220,0.35)");
+  rg.addColorStop(1, "rgba(70,80,220,0)");
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+  // smeared speed streaks running up to the right, pink on the left, pale on the right
+  ctx.save();
+  const ang = -0.52;
+  for (let i = 0; i < 46; i++) {
+    const sp = 0.5 + hash(i) * 0.6;
+    const k = (t * sp + hash(i * 3)) % 1;
+    const x = W * (-0.2 + hash(i * 5) * 1.3) + k * W * 0.35;
+    const y = H * (0.1 + hash(i * 7) * 0.95) - k * H * 0.2;
+    const len = W * (0.06 + hash(i * 11) * 0.16);
+    const th = H * (0.004 + hash(i * 13) * 0.018);
+    const left = x < W * 0.45;
+    const dark = hash(i * 17) > 0.6;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    const g = ctx.createLinearGradient(-len / 2, 0, len / 2, 0);
+    const c = dark ? "40,8,40" : left ? "255,120,200" : "220,215,255";
+    const a = (dark ? 0.35 : 0.22) * Math.sin(k * Math.PI);
+    g.addColorStop(0, `rgba(${c},0)`);
+    g.addColorStop(0.5, `rgba(${c},${a})`);
+    g.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = g;
+    ctx.globalCompositeOperation = dark ? "source-over" : "lighter";
+    ctx.fillRect(-len / 2, -th / 2, len, th);
+    ctx.restore();
   }
+  ctx.restore();
+  // drift: the whole layout slides slowly down-left through the shot
+  const k = prog(t, 20.63, 26.85);
+  const dx = -k * W * 0.03;
+  const dy = k * H * 0.05;
+  const size = H * 0.115;
+  chrome(ctx, st, "SEPA", W * 0.24 + dx, H * 0.37 + dy, size, [[0, "#ffd0f2"], [0.4, "#ff6cc4"], [0.5, "#a0207a"], [0.62, "#ff5cb8"], [1, "#ffb8e8"]], t, "rgba(255,90,200,0.95)");
+  chrome(ctx, st, "RATE", W * 0.76 + dx, H * 0.65 + dy, size, [[0, "#e4ecff"], [0.4, "#7f9cff"], [0.5, "#2a3cb8"], [0.62, "#6f8cff"], [1, "#c8d6ff"]], t, "rgba(110,140,255,0.95)");
+  // the white triangle outline, turning slowly
+  ctx.save();
+  ctx.translate(W * 0.9 + dx, H * 0.33 + dy);
+  ctx.rotate(Math.sin(t * 0.8) * 0.25);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = Math.max(2, H * 0.006);
+  ctx.lineJoin = "round";
+  ctx.shadowColor = "rgba(220,220,255,0.9)";
+  ctx.shadowBlur = H * 0.015;
+  const ts = H * 0.075;
+  ctx.beginPath();
+  ctx.moveTo(-ts * 0.3, -ts);
+  ctx.lineTo(ts * 0.75, ts * 0.55);
+  ctx.lineTo(-ts * 0.75, ts * 0.45);
+  ctx.closePath();
   ctx.stroke();
   ctx.restore();
-  const size = H * 0.12;
-  chrome(ctx, st, "SEPA", W * 0.26, H * 0.37, size, [[0, "#fff0fb"], [0.45, "#ff9ad6"], [0.55, "#b24fa0"], [1, "#ffd6f2"]], t, "rgba(255,120,210,0.9)");
-  chrome(ctx, st, "RATE", W * 0.68, H * 0.69, size, [[0, "#f0f4ff"], [0.45, "#8fb0ff"], [0.55, "#3d55c8"], [1, "#dbe4ff"]], t, "rgba(120,150,255,0.9)");
-  for (let i = 0; i < 10; i++) {
+  // sparkles by the hearts and the words
+  for (let i = 0; i < 9; i++) {
     const tw = Math.max(0, Math.sin(t * 2.6 + i * 1.9));
-    star4(ctx, W * (0.08 + hash(i * 31) * 0.84), H * (0.15 + hash(i * 37) * 0.7), H * (0.015 + tw * 0.03), 0.3 + tw * 0.7);
+    star4(ctx, W * (0.05 + hash(i * 31) * 0.55) + dx, H * (0.2 + hash(i * 37) * 0.65) + dy, H * (0.012 + tw * 0.035), 0.35 + tw * 0.65);
   }
-  // little hearts drifting
+  star4(ctx, W * 0.36 + dx, H * 0.5 + dy, H * 0.07, 0.95, 0.1);
+  star4(ctx, W * 0.69 + dx, H * 0.84 + dy, H * 0.035, 0.9, 0, "200,210,255");
+  // tiny heart outlines
   ctx.save();
-  ctx.strokeStyle = "rgba(255,170,230,0.6)";
-  for (let i = 0; i < 8; i++) {
-    const x = W * (0.1 + hash(i * 41) * 0.4);
-    const y = H * (0.3 + hash(i * 43) * 0.5) - ((t * 0.04 * H) % (H * 0.2));
+  ctx.strokeStyle = "rgba(255,150,220,0.7)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 7; i++) {
+    const x = W * (0.02 + hash(i * 41) * 0.3) + dx;
+    const y = H * (0.45 + hash(i * 43) * 0.35) - ((t * 0.03 * H + hash(i) * H * 0.2) % (H * 0.2)) + dy;
+    const s2 = H * 0.012;
     ctx.beginPath();
-    ctx.arc(x, y, 2, 0, TAU);
+    ctx.moveTo(x, y + s2 * 0.8);
+    ctx.bezierCurveTo(x - s2 * 1.4, y - s2 * 0.2, x - s2 * 0.6, y - s2 * 1.2, x, y - s2 * 0.3);
+    ctx.bezierCurveTo(x + s2 * 0.6, y - s2 * 1.2, x + s2 * 1.4, y - s2 * 0.2, x, y + s2 * 0.8);
     ctx.stroke();
   }
   ctx.restore();
-  halftone(ctx, st, 0, H * 0.12, "rgba(255,120,200,1)", 0.4);
+  halftone(ctx, st, 0, H * 0.14, "rgba(255,60,120,1)", 0.45);
+  halftone(ctx, st, H * 0.86, H, "rgba(110,130,255,1)", 0.35);
+  // dark edges left and right
+  const v = ctx.createLinearGradient(0, 0, W, 0);
+  v.addColorStop(0, "rgba(0,0,0,0.5)");
+  v.addColorStop(0.15, "rgba(0,0,0,0)");
+  v.addColorStop(0.85, "rgba(0,0,0,0)");
+  v.addColorStop(1, "rgba(0,0,0,0.6)");
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, W, H);
 }
 
 /**

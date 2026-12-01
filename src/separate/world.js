@@ -180,14 +180,14 @@ export function createWorld() {
 
   // ---- shot 3: the title (grids, slabs, crystal hearts, triangle) ---------------------
   const titleShot = new THREE.Group();
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ map: gridTex("#6f8dff"), transparent: true, opacity: 0.9, depthWrite: false }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ map: gridTex("#6f8dff"), transparent: true, opacity: 0.7, depthWrite: false }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -9;
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ map: gridTex("#ff5aa6"), transparent: true, opacity: 0.9, depthWrite: false }));
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ map: gridTex("#ff3a7a"), transparent: true, opacity: 0.9, depthWrite: false }));
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.y = 9;
   titleShot.add(floor, ceiling);
-  const slabMat = new THREE.MeshStandardMaterial({ map: halftoneTex(), emissive: "#7a6ad0", emissiveIntensity: 0.35, roughness: 0.6 });
+  const slabMat = new THREE.MeshStandardMaterial({ map: halftoneTex(), emissive: "#6a5ac0", emissiveIntensity: 0.18, roughness: 0.6 });
   const slabs = new THREE.Group();
   for (const [x, y, w, h] of [[0, 3.4, 8, 3.6], [-1.6, -0.6, 3.6, 3.0], [1.9, -0.6, 3.6, 3.0], [0, -4.6, 8, 3.6]]) {
     const s = new THREE.Mesh(new RoundedBoxGeometry(w, h, 1.2, 2, 0.08), slabMat);
@@ -202,11 +202,12 @@ export function createWorld() {
     slabs.add(b);
   }
   slabs.rotation.z = -0.62;
-  slabs.position.set(3.2, -0.6, 0);
+  slabs.position.set(3.4, -1.0, 0);
+  slabs.scale.setScalar(1.12);
   titleShot.add(slabs);
-  const heartMat = new THREE.MeshPhysicalMaterial({ color: "#ff8ad8", emissive: "#a03080", emissiveIntensity: 0.35, roughness: 0.1, metalness: 0, transmission: 0.3, transparent: true, opacity: 0.55, clearcoat: 1 });
+  const heartMat = new THREE.MeshPhysicalMaterial({ color: "#f39ae6", emissive: "#c050b0", emissiveIntensity: 0.45, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.5, clearcoat: 1, flatShading: true, depthWrite: false });
   const hearts = [];
-  for (const [x, y, z, s] of [[-7.5, 4.2, 1, 2.3], [-4.8, -0.2, 2, 1.7], [-9.5, 0.5, -2, 1.2]]) {
+  for (const [x, y, z, s] of [[-9.2, 4.4, 0, 1.55], [-6.2, 0.6, 1, 1.3]]) {
     const h = new THREE.Mesh(heartGeo(), heartMat);
     h.position.set(x, y, z);
     h.scale.setScalar(s);
@@ -219,6 +220,7 @@ export function createWorld() {
     new THREE.LineBasicMaterial({ color: "#ffffff" }),
   );
   triangle.position.set(8.5, 2.6, 1);
+  triangle.visible = false; // drawn in 2D, thicker
   titleShot.add(triangle);
   scene.add(titleShot);
 
@@ -284,8 +286,8 @@ export function createWorld() {
         hemi.intensity = 1.1;
       } else if (shot === "title") {
         // tilted frame between the pink grid above and the blue grid below
-        const roll = -0.22;
-        camera.position.set(-1 + k * 1.2, 0, 14 - k * 2);
+        const roll = -0.3;
+        camera.position.set(-0.4 + k * 1.6, 0.6 - k * 1.2, 14 - k * 1.5);
         camera.lookAt(0.5, 0, 0);
         camera.up.set(Math.sin(roll), Math.cos(roll), 0);
         camera.fov = 62;
