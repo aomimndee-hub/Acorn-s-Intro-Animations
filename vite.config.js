@@ -9,7 +9,7 @@ const base = process.env.VITE_BASE || "/Acorn-s-Intro-Animations/";
 function manifest() {
   return {
     name: "Acorn's Intro Animations",
-    version: "1.10.0",
+    version: "1.11.0",
     manifest_version: 1,
     description:
       "Cinematic, music-synced cutscenes for your tokens, played for the whole table.",
@@ -21,6 +21,13 @@ function manifest() {
       height: 760,
     },
     background_url: `${base}background.html`,
+    // lets the cutscene's music start for everyone without each player tapping first
+    permissions: [
+      {
+        name: "autoplay",
+        reason: "Play each cutscene's music for the whole table without everyone having to tap first.",
+      },
+    ],
   };
 }
 
