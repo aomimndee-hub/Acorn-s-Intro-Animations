@@ -97,7 +97,7 @@ The GM chooses the animation from the **Animation** menu in the popover.
   to the storyboard. Music: `public/audio/eye.mp3`.
 - **The Last Hope:** a 32 s opening with an optional token. The picture is the storyboard's own footage
   (`public/lasthope/plate.mp4`, its burnt-in words removed) kept in step with the song; the words are drawn on top at
-  the storyboard's places and sizes. With a token selected it appears only at the very end, after the grey flash, in the dark.
+  the storyboard's places and sizes. With a token selected it and its name appear only at the very end, after the grey flash, in the dark.
   Music: `public/audio/lasthope.mp3`.
 - **SEPARATE:** a 27 s cutscene in pink and blue: the token rises from the fog, a cloud plate from the storyboard
   (`public/separate/clouds.jpg`), the token and a blue figure pull apart, a burning star and a chrome title. Select

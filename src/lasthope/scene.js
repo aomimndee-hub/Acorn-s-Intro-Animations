@@ -97,7 +97,7 @@ function endToken(ctx, st, P, t) {
   if (!tok || t < 26.55) return;
   const s = P.h * 0.46 * (1 + (t - 26.55) * 0.006); // a very slow push in
   const x = P.x + P.w / 2;
-  const y = P.y + P.h * 0.5;
+  const y = P.y + P.h * (st.name ? 0.45 : 0.5);
   // in the flash: a soft dark shape, strongest while the grey is brightest
   const shadow = smooth(t, 26.55, 26.75) * (1 - smooth(t, 27.2, 27.75));
   if (shadow > 0.005) {
@@ -120,6 +120,37 @@ function endToken(ctx, st, P, t) {
     ctx.filter = "brightness(0.85) saturate(0.8)";
     ctx.drawImage(tok.img, x - s / 2, y - s / 2, s, s);
     ctx.restore();
+  }
+}
+
+/**
+ * The name under the token: it settles in from wide letter-spacing and a
+ * blur, a thin line drawn out beneath it, in the storyboard's spaced serif.
+ */
+function endName(ctx, st, P, t) {
+  const name = (st.name || "").trim();
+  if (!name || t < 28.2) return;
+  const a = smooth(t, 28.3, 29.3) * (1 - smooth(t, 31.2, 31.95));
+  if (a <= 0.005) return;
+  const settle = smooth(t, 28.3, 29.8);
+  const size = P.h * 0.042;
+  const spacing = size * (0.28 + (1 - settle) * 0.5);
+  const x = P.x + P.w / 2;
+  const y = P.y + P.h * 0.81;
+  ctx.save();
+  const blur = (1 - settle) * size * 0.15;
+  if (blur > 0.2) ctx.filter = `blur(${blur.toFixed(1)}px)`;
+  text(ctx, name, x, y, size, "#ececec", { alpha: a, spacing, glow: size * 0.35, glowColor: "rgba(255,255,255,0.45)" });
+  ctx.restore();
+  // a hairline beneath, drawn out from the centre
+  const half = P.w * 0.16 * smooth(t, 28.6, 29.8);
+  if (half > 1) {
+    const g = ctx.createLinearGradient(x - half, 0, x + half, 0);
+    g.addColorStop(0, "rgba(230,230,235,0)");
+    g.addColorStop(0.5, `rgba(230,230,235,${0.7 * a})`);
+    g.addColorStop(1, "rgba(230,230,235,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - half, y + size * 0.85, half * 2, Math.max(1, P.h * 0.0015));
   }
 }
 
@@ -194,5 +225,6 @@ export function render(ctx, st, t) {
     text(ctx, str, cx, (by0 + by1) / 2, size, "#e6e6e6", { alpha: a, spacing, glow: size * 0.3, glowColor: "rgba(255,255,255,0.3)" });
   }
   endToken(ctx, st, P, t);
+  endName(ctx, st, P, t);
   ctx.restore();
 }

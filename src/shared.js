@@ -82,7 +82,7 @@ export const ANIMATIONS = [
   {
     id: "lasthope",
     label: "The Last Hope",
-    description: "A crystal, the people's wish, a magic circle, a sword in the dark sky and a temple; a selected token appears in the dark at the very end (32 s).",
+    description: "A crystal, the people's wish, a magic circle, a sword in the dark sky and a temple; a selected token and its name appear in the dark at the end (32 s).",
     page: "lasthope.html",
     noToken: true,
     optionalToken: true,
