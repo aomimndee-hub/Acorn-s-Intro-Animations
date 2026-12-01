@@ -1,12 +1,13 @@
 import OBR, { isImage } from "@owlbear-rodeo/sdk";
 import {
-  ANIMATIONS, CHANNEL, anchorPayload, animationById, assaultPayload, compassPayload, forsakenPayload, loadSettings, payloadFor, saveSettings, spicaPayload, starPayload,
+  ANIMATIONS, CHANNEL, anchorPayload, animationById, assaultPayload, compassPayload, forsakenPayload, separatePayload, loadSettings, payloadFor, saveSettings, spicaPayload, starPayload,
   tokenName,
 } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
 const TEAM_SIZE = 4;
 let current = null; // first selected image item
+let second = null; // second selected image item (SEPARATE's blue figure)
 let team = Array(TEAM_SIZE).fill(null);
 let leadIndex = 0;
 let target = null;
@@ -35,7 +36,7 @@ function updateControls() {
   $("assaultFields").hidden = !assault;
   const spica = mode() === "spica";
   const sort = mode() === "sortilege";
-  $("subtitleField").hidden = anchor || spica || sort || mode() === "compass" || mode() === "star" || mode() === "forsaken" || mode() === "eye";
+  $("subtitleField").hidden = anchor || spica || sort || mode() === "compass" || mode() === "star" || mode() === "forsaken" || mode() === "eye" || mode() === "separate";
   $("forsakenFields").hidden = mode() !== "forsaken";
   $("titleField").hidden = !(anchor || spica || sort);
   // no token for the Sortilege opening: hide the token-only fields
@@ -54,6 +55,8 @@ function updateControls() {
   $("animDesc").textContent = animationById(mode()).description;
   $("hint").innerHTML = assault
     ? "Tip: select 2–5 tokens. <b>First = lead, last = target.</b> Click any card to replace it with the selected token."
+    : mode() === "separate"
+    ? "Tip: select 1 or 2 tokens. <b>First = the pink figure, second = the blue one</b> (without a second, the blue figure stays a Roblox figure)."
     : `Tip: you can also right-click a token → <b>${animationById(mode()).label}</b>.`;
   const ready = animationById(mode()).maintenance ? false : assault ? team.some(Boolean) && !!target : animationById(mode()).noToken || !!current;
   $("play").disabled = $("preview-btn").disabled = !ready;
@@ -171,6 +174,7 @@ async function refreshSelection() {
   // Keep the order in which the GM selected the tokens.
   const images = ids.map((id) => found.find((i) => i.id === id)).filter((i) => i && isImage(i));
   const item = images[0] || null;
+  second = images[1] || null;
   if (item?.id !== current?.id) nameEdited = false;
   showItem(item);
 
@@ -225,6 +229,16 @@ async function play(destination) {
     return;
   }
   if (!current) return;
+  if (mode() === "separate") {
+    const settings = saveSettings({ reveal: $("reveal").checked });
+    const payload = separatePayload(current, {
+      name: $("name").value.trim() || tokenName(current),
+      reveal: destination === "ALL" && settings.reveal,
+      revealBy: OBR.player.id,
+    }, second);
+    await OBR.broadcast.sendMessage(CHANNEL, payload, { destination });
+    return;
+  }
   if (mode() === "forsaken") {
     const settings = saveSettings({
       reveal: $("reveal").checked,

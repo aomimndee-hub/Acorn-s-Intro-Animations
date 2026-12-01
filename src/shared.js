@@ -66,6 +66,12 @@ export const ANIMATIONS = [
     page: "star.html",
   },
   {
+    id: "separate",
+    label: "SEPARATE",
+    description: "Pink and blue: the token rises from the fog, clouds, it and a blue figure pull apart, a burning star and a chrome title (about 27 s).",
+    page: "separate.html",
+  },
+  {
     id: "eye",
     label: "????",
     description: "An eye in the dark and lines of redacted text; with a token selected, the last line becomes its name over its faint shadow (about 23 s).",
@@ -216,6 +222,23 @@ export function forsakenPayload(item, overrides = {}) {
     name: overrides.name ?? tokenName(item),
     role: overrides.role ?? settings.forsakenRole,
     display: overrides.display ?? settings.forsakenDisplay,
+    reveal: overrides.reveal ?? settings.reveal,
+    revealBy: overrides.revealBy || "",
+    nonce: Math.random().toString(36).slice(2),
+  };
+}
+
+/** Payload for SEPARATE: the pink figure's token, and optionally a second for the blue figure. */
+export function separatePayload(item, overrides = {}, second = null) {
+  const settings = loadSettings();
+  return {
+    animation: "separate",
+    itemId: item.id,
+    imageUrl: item.image?.url || "",
+    mime: item.image?.mime || "",
+    imageUrl2: second?.image?.url || "",
+    mime2: second?.image?.mime || "",
+    name2: second ? tokenName(second) : "",
     reveal: overrides.reveal ?? settings.reveal,
     revealBy: overrides.revealBy || "",
     nonce: Math.random().toString(36).slice(2),

@@ -95,6 +95,9 @@ The GM chooses the animation from the **Animation** menu in the popover.
 - **????:** a 23 s opening with no token: a real eye in the dark (footage packed into
   `public/eye/eye-atlas.jpg`) that wakes and looks around, with redacted lines of glowing "#####" over it, timed
   to the storyboard. Music: `public/audio/eye.mp3`.
+- **SEPARATE:** a 27 s cutscene in pink and blue: the token rises from the fog, a cloud plate from the storyboard
+  (`public/separate/clouds.jpg`), the token and a blue figure pull apart, a burning star and a chrome title. Select
+  1 or 2 tokens: the first is the pink figure, the second (optional) the blue one. Music: `public/audio/separate.mp3`.
 - **Rochas313:** an 88 s cutscene to the FORSAKEN cover in a 3D Roblox world (`src/forsaken/world.js`): Rochas313 and
   Cappy0 are their real avatars exported from Roblox Studio (limbs rounded), the noob stays blocky, and Nosoi
   is the real tree model, on the floating island from the map. On "how useful you'll turn out to our colony" Rochas

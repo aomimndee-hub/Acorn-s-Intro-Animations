@@ -1,5 +1,5 @@
 import OBR, { isImage } from "@owlbear-rodeo/sdk";
-import { BASE, CHANNEL, ID, MODAL_ID, anchorPayload, animationById, assaultPayload, compassPayload, forsakenPayload, payloadFor, spicaPayload, starPayload } from "./shared.js";
+import { BASE, CHANNEL, ID, MODAL_ID, anchorPayload, animationById, assaultPayload, compassPayload, forsakenPayload, separatePayload, payloadFor, spicaPayload, starPayload } from "./shared.js";
 
 async function openCutscene(data) {
   const anim = animationById(data?.animation);
@@ -104,6 +104,31 @@ OBR.onReady(() => {
       const item = context.items[0];
       if (!item || !isImage(item)) return;
       const payload = starPayload(item, { revealBy: OBR.player.id });
+      await OBR.broadcast.sendMessage(CHANNEL, payload, { destination: "ALL" });
+    },
+  });
+
+  // GM-only right-click entry for SEPARATE on a single image token.
+  OBR.contextMenu.create({
+    id: `${ID}/context-menu-separate`,
+    icons: [
+      {
+        icon: `${BASE}icon.svg`,
+        label: "SEPARATE",
+        filter: { roles: ["GM"], max: 2, every: [{ key: "type", value: "IMAGE" }] },
+      },
+    ],
+    async onClick(context) {
+      if (!context.items.every(isImage)) return;
+      // selection order: the first is the pink figure, the second the blue one
+      const selection = (await OBR.player.getSelection()) || [];
+      const rank = (item) => {
+        const i = selection.indexOf(item.id);
+        return i < 0 ? selection.length : i;
+      };
+      const [item, second] = [...context.items].sort((a, b) => rank(a) - rank(b));
+      if (!item) return;
+      const payload = separatePayload(item, { revealBy: OBR.player.id }, second || null);
       await OBR.broadcast.sendMessage(CHANNEL, payload, { destination: "ALL" });
     },
   });
