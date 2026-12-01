@@ -254,7 +254,7 @@ async function boot() {
       if (!K) return;
       state.tok = tokenLooks(K, "#e0559c", "#ff4fa6");
       // in the split: deep magenta, lit from behind by a bright pink rim
-      state.tokS = tokenLooks(K, "#8a1470", "#ff4fc8");
+      state.tokS = tokenLooks(K, "#7a1286", "#ff4fd0");
     }),
     sprites(payload.imageUrl2).then((K) => {
       if (!K) return;

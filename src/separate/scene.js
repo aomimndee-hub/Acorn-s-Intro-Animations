@@ -488,9 +488,9 @@ function splitShot(ctx, st, t, world) {
   }
   ctx.restore();
   // the pink one, bottom left
-  const px = W * 0.25;
-  const py = H * (0.8 - k * 0.015);
-  const ps = H * 0.92;
+  const px = W * 0.2;
+  const py = H * (0.82 - k * 0.015);
+  const ps = H * 0.85;
   if (st.tokS) rimToken(ctx, st.tokS, px, py, ps, 0.02, t, 0.6);
   // a long magenta flare reaching in from the left edge, and a sparkle by the pink one's head
   star4(ctx, W * 0.075, H * 0.6, H * 0.42, 0.9, 0.42, "255,40,170");
@@ -540,8 +540,8 @@ function starShot(ctx, st, t) {
   // flying through the smoke tunnel: three copies zooming outward, cross-fading
   for (let k = 0; k < 3; k++) {
     const ph = (lt * 0.14 + k / 3) % 1;
-    const sc = H * (1.1 + ph * 2.4);
-    ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.6;
+    const sc = H * (0.9 + ph * 1.6);
+    ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.38;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(k * 2.1 + lt * 0.025 * (k % 2 ? 1 : -1));
@@ -678,9 +678,9 @@ function starShot(ctx, st, t) {
   // the last moments: it swells into the white flash
   const swell = smooth(t, 19.9, 20.63);
   if (swell > 0) star4(ctx, cx, cy, H * (0.5 + swell * 2.5), swell, rot);
-  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+  const v = ctx.createRadialGradient(cx, cy, H * 0.22, cx, cy, Math.max(W, H) * 0.6);
   v.addColorStop(0, "rgba(0,0,0,0)");
-  v.addColorStop(1, "rgba(0,0,0,0.75)");
+  v.addColorStop(1, "rgba(0,0,0,0.85)");
   ctx.fillStyle = v;
   ctx.fillRect(0, 0, W, H);
 }
