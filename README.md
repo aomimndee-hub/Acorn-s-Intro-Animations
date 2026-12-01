@@ -95,6 +95,10 @@ The GM chooses the animation from the **Animation** menu in the popover.
 - **????:** a 23 s opening with no token: a real eye in the dark (footage packed into
   `public/eye/eye-atlas.jpg`) that wakes and looks around, with redacted lines of glowing "#####" over it, timed
   to the storyboard. Music: `public/audio/eye.mp3`.
+- **The Last Hope:** a 32 s opening with an optional token. The picture is the storyboard's own footage
+  (`public/lasthope/plate.mp4`, its burnt-in words removed) kept in step with the song; the words are drawn on top at
+  the storyboard's places and sizes. With a token selected it appears in the magic circle and in the temple doorway.
+  Music: `public/audio/lasthope.mp3`.
 - **SEPARATE:** a 27 s cutscene in pink and blue: the token rises from the fog, a cloud plate from the storyboard
   (`public/separate/clouds.jpg`), the token and a blue figure pull apart, a burning star and a chrome title. Select
   1 or 2 tokens: the first is the pink figure, the second (optional) the blue one. Music: `public/audio/separate.mp3`.

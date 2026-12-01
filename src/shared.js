@@ -80,6 +80,14 @@ export const ANIMATIONS = [
     optionalToken: true,
   },
   {
+    id: "lasthope",
+    label: "The Last Hope",
+    description: "A crystal, the people's wish, a magic circle, a sword in the dark sky and a temple; a selected token appears in the circle and the doorway (32 s).",
+    page: "lasthope.html",
+    noToken: true,
+    optionalToken: true,
+  },
+  {
     id: "forsaken",
     label: "Rochas313",
     description: "3D Roblox cutscene to the FORSAKEN cover: the tree Nosoi spreads in red. The player is the infected one or the one it calls (about 88 s).",

@@ -39,7 +39,7 @@ function updateControls() {
   $("assaultFields").hidden = !assault;
   const spica = mode() === "spica";
   const sort = mode() === "sortilege";
-  $("subtitleField").hidden = anchor || spica || sort || mode() === "compass" || mode() === "star" || mode() === "forsaken" || mode() === "eye" || mode() === "separate";
+  $("subtitleField").hidden = anchor || spica || sort || mode() === "compass" || mode() === "star" || mode() === "forsaken" || mode() === "eye" || mode() === "separate" || mode() === "lasthope";
   $("forsakenFields").hidden = mode() !== "forsaken";
   $("separateFields").hidden = mode() !== "separate";
   $("preview").hidden = mode() === "separate";
@@ -251,9 +251,10 @@ async function play(destination) {
     await OBR.broadcast.sendMessage(CHANNEL, payload, { destination });
     return;
   }
-  if (mode() === "eye") {
-    // the token is optional: with one, the last line becomes its name over its faint shadow
-    const payload = { animation: "eye", nonce: Math.random().toString(36).slice(2) };
+  if (mode() === "eye" || mode() === "lasthope") {
+    // the token is optional: ???? turns its last line into the name over a faint
+    // shadow; The Last Hope puts it in the magic circle and the temple doorway
+    const payload = { animation: mode(), nonce: Math.random().toString(36).slice(2) };
     if (current) {
       Object.assign(payload, {
         imageUrl: current.image?.url || "",

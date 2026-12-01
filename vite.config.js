@@ -75,6 +75,7 @@ export default defineConfig({
         star: resolve(__dirname, "star.html"),
         forsaken: resolve(__dirname, "forsaken.html"),
         eye: resolve(__dirname, "eye.html"),
+        lasthope: resolve(__dirname, "lasthope.html"),
         separate: resolve(__dirname, "separate.html"),
       },
     },
