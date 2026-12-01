@@ -170,7 +170,23 @@ async function begin() {
     audioOk = false;
   }
   anchorTime = performance.now();
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame);  if (!audioOk) joinSoundOnTouch();
+}
+
+/** Without autoplay the picture runs alone; the first tap or key brings the song in at the right spot. */
+function joinSoundOnTouch() {
+  const join = async () => {
+    if (audioOk || finished) return;
+    try {
+      audio.currentTime = Math.max(0, (performance.now() - anchorTime) / 1000);
+      await audio.play();
+      audioOk = true;
+      for (const ev of ["pointerdown", "touchstart", "keydown"]) removeEventListener(ev, join, true);
+    } catch {
+      /* still blocked: try again on the next touch */
+    }
+  };
+  for (const ev of ["pointerdown", "touchstart", "keydown"]) addEventListener(ev, join, true);
 }
 
 function waitForAudio() {
@@ -216,8 +232,8 @@ async function boot() {
     audio.pause();
     begin();
   } catch {
-    gateText.textContent = "click to begin";
-    gate.addEventListener("click", begin, { once: true });
+    // autoplay blocked: play anyway, silently; the sound joins on the first tap
+    begin();
   }
 }
 
