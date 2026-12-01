@@ -95,9 +95,12 @@ function glitchText(ctx, str, x, y, size, color, t, t0, t1, opts) {
 function endToken(ctx, st, P, t) {
   const tok = st.tok;
   if (!tok || t < 26.55) return;
-  const s = P.h * 0.46 * (1 + (t - 26.55) * 0.006); // a very slow push in
-  const x = P.x + P.w / 2;
-  const y = P.y + P.h * (st.name ? 0.45 : 0.5);
+  // laid out on the screen (the plate may be cropped on wide or tall screens)
+  const { W, H } = st;
+  const base = Math.min(H, W * 0.75);
+  const s = base * 0.44 * (1 + (t - 26.55) * 0.006); // a very slow push in
+  const x = W / 2;
+  const y = H * (st.name ? 0.44 : 0.5);
   // in the flash: a soft dark shape, strongest while the grey is brightest
   const shadow = smooth(t, 26.55, 26.75) * (1 - smooth(t, 27.2, 27.75));
   if (shadow > 0.005) {
@@ -114,7 +117,8 @@ function endToken(ctx, st, P, t) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = lit * 0.32 * breathe;
-    ctx.drawImage(tok.glow, x - s * 0.6, y - s * 0.6, s * 1.2, s * 1.2);
+    const gs = s * (tok.glowScale || 1) * 1.04;
+    ctx.drawImage(tok.glow, x - gs / 2, y - gs / 2, gs, gs);
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = lit * 0.85;
     ctx.filter = "brightness(0.85) saturate(0.8)";
@@ -133,17 +137,18 @@ function endName(ctx, st, P, t) {
   const a = smooth(t, 28.3, 29.3) * (1 - smooth(t, 31.2, 31.95));
   if (a <= 0.005) return;
   const settle = smooth(t, 28.3, 29.8);
-  const size = P.h * 0.042;
+  const { W, H } = st;
+  const size = Math.min(H, W * 0.75) * 0.05;
   const spacing = size * (0.28 + (1 - settle) * 0.5);
-  const x = P.x + P.w / 2;
-  const y = P.y + P.h * 0.81;
+  const x = W / 2;
+  const y = H * 0.8;
   ctx.save();
   const blur = (1 - settle) * size * 0.15;
   if (blur > 0.2) ctx.filter = `blur(${blur.toFixed(1)}px)`;
   text(ctx, name, x, y, size, "#ececec", { alpha: a, spacing, glow: size * 0.35, glowColor: "rgba(255,255,255,0.45)" });
   ctx.restore();
   // a hairline beneath, drawn out from the centre
-  const half = P.w * 0.16 * smooth(t, 28.6, 29.8);
+  const half = Math.min(W * 0.2, size * 7) * smooth(t, 28.6, 29.8);
   if (half > 1) {
     const g = ctx.createLinearGradient(x - half, 0, x + half, 0);
     g.addColorStop(0, "rgba(230,230,235,0)");

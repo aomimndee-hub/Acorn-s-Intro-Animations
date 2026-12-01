@@ -102,12 +102,15 @@ function tokenOf(img) {
   const c = document.createElement("canvas");
   c.width = c.height = S;
   c.getContext("2d").drawImage(img, (S - iw * k) / 2, (S - ih * k) / 2, iw * k, ih * k);
+  // the glow gets room around it (twice the size), so the blur fades out softly
+  // instead of being cut off square at the token's own edge
+  const G = S * 2;
   const glow = document.createElement("canvas");
-  glow.width = glow.height = S;
+  glow.width = glow.height = G;
   const g = glow.getContext("2d");
-  g.filter = "brightness(0) invert(1) blur(14px)";
-  g.drawImage(c, 0, 0);
-  return { img: c, glow };
+  g.filter = "brightness(0) invert(1) blur(22px)";
+  g.drawImage(c, S / 2, S / 2);
+  return { img: c, glow, glowScale: 2 };
 }
 
 /** Film grain tile. */
