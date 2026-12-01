@@ -329,18 +329,26 @@ function clouds(ctx, st, t) {
     }
   }
   ctx.globalAlpha = 1;
-  // fine diagonal streaks and four-point sparkles
+  // tiny curled flecks of light drifting through the clouds, like petals
   ctx.save();
-  ctx.strokeStyle = "rgba(255,230,250,0.45)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let i = 0; i < 22; i++) {
-    const x = (((hash(i * 3) + lt * (0.15 + hash(i) * 0.2)) % 1.2) - 0.1) * W;
-    const y = H * (0.3 + hash(i * 7) * 0.45);
-    ctx.moveTo(x, y);
-    ctx.lineTo(x - W * 0.04, y + H * 0.012);
+  ctx.lineCap = "round";
+  for (let i = 0; i < 70; i++) {
+    const sp = 0.03 + hash(i) * 0.05;
+    const x = ((((hash(i * 3) - lt * sp) % 1) + 1) % 1) * W * 1.1 - W * 0.05;
+    const y = H * (0.05 + hash(i * 7) * 0.75) + Math.sin(lt * 1.3 + i) * H * 0.01 + lt * H * 0.008;
+    const len = H * (0.006 + hash(i * 11) * 0.012);
+    const rot = hash(i * 13) * TAU + lt * (hash(i * 17) - 0.5) * 3;
+    ctx.globalAlpha = (0.35 + 0.45 * hash(i * 19)) * (0.6 + 0.4 * Math.sin(t * 3 + i));
+    ctx.strokeStyle = "#ffe6f8";
+    ctx.lineWidth = Math.max(1, H * 0.0022);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.arc(0, len * 1.2, len * 1.2, -Math.PI / 2 - 0.9, -Math.PI / 2 + 0.6);
+    ctx.stroke();
+    ctx.restore();
   }
-  ctx.stroke();
   ctx.restore();
   for (let i = 0; i < 6; i++) {
     const tw = Math.max(0, Math.sin(t * 2.3 + i * 1.7));
@@ -375,7 +383,7 @@ function starShot(ctx, st, t) {
   const pulse = 1 + beat(t) * 0.05;
   for (let k = 0; k < 2; k++) {
     const ph = (lt * 0.18 + k * 0.5) % 1;
-    const sc = H * (1.9 + ph * 1.1) * pulse;
+    const sc = H * (1.4 + ph * 1.0) * pulse;
     ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.95;
     ctx.save();
     ctx.translate(cx, cy);
@@ -393,24 +401,58 @@ function starShot(ctx, st, t) {
   ctx.scale(1.3, 1);
   ctx.drawImage(A.nebula, -H * 0.3, -H * 0.3, H * 0.6, H * 0.6);
   ctx.restore();
-  // a few fine streaks flying past
+  // smoke ribbons curling around the star (drawn small and scaled up, so they blur)
+  const sw = Math.max(64, Math.round(W / 6));
+  const sh = Math.max(36, Math.round(H / 6));
+  if (!st._smoke || st._smoke.width !== sw || st._smoke.height !== sh) {
+    st._smoke = Object.assign(document.createElement("canvas"), { width: sw, height: sh });
+  }
+  const sc2 = st._smoke.getContext("2d");
+  sc2.setTransform(1, 0, 0, 1, 0, 0);
+  sc2.clearRect(0, 0, sw, sh);
+  sc2.globalCompositeOperation = "lighter";
+  sc2.lineCap = "round";
+  const u = sh; // smoke-canvas units
+  const ox = (cx / W) * sw;
+  const oy2 = (cy / H) * sh;
+  for (let i = 0; i < 14; i++) {
+    const a0 = hash(i * 3) * TAU + lt * (0.05 + hash(i * 5) * 0.08) * (i % 2 ? 1 : -1);
+    // arcs that wrap around the star rather than shoot away from it
+    const r0 = u * (0.12 + hash(i * 7) * 0.22);
+    const r1 = r0 * (1.1 + hash(i * 11) * 0.5);
+    const bend = (0.8 + hash(i * 13) * 1.4) * (i % 2 ? 1 : -1) + Math.sin(lt * 0.6 + i) * 0.2;
+    const p0x = ox + Math.cos(a0) * r0;
+    const p0y = oy2 + Math.sin(a0) * r0;
+    const am = a0 + bend * 0.5;
+    const pmx = ox + Math.cos(am) * (r0 + r1) * 0.75;
+    const pmy = oy2 + Math.sin(am) * (r0 + r1) * 0.75;
+    const a1 = a0 + bend;
+    const p1x = ox + Math.cos(a1) * r1;
+    const p1y = oy2 + Math.sin(a1) * r1;
+    const below = (p0y + p1y) / 2 > oy2;
+    const col2 = below ? "120,140,210" : "220,70,180";
+    const breathe = 0.6 + 0.4 * Math.sin(lt * 0.9 + i * 1.7);
+    for (const [lwid, al] of [[u * 0.12, 0.05], [u * 0.05, 0.07], [Math.max(1, u * 0.012), 0.1]]) {
+      sc2.strokeStyle = `rgba(${col2},${al * breathe})`;
+      sc2.lineWidth = lwid;
+      sc2.beginPath();
+      sc2.moveTo(p0x, p0y);
+      sc2.quadraticCurveTo(pmx, pmy, p1x, p1y);
+      sc2.stroke();
+    }
+  }
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  ctx.lineCap = "round";
-  for (let i = 0; i < 24; i++) {
-    const a = hash(i * 3) * TAU;
-    const sp = 0.3 + hash(i * 5) * 0.4;
-    const k = (lt * sp + hash(i * 7)) % 1;
-    const r0 = H * (0.12 + k * 0.6);
-    const r1 = r0 + H * (0.04 + k * 0.12);
-    const below = Math.sin(a) > 0;
-    ctx.strokeStyle = below ? `rgba(150,170,235,${Math.sin(k * Math.PI) * 0.25})` : `rgba(240,90,190,${Math.sin(k * Math.PI) * 0.25})`;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
-    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-    ctx.stroke();
-  }
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(st._smoke, 0, 0, W, H);
+  // a faint ring of light just around the core
+  ctx.strokeStyle = "rgba(255,190,240,0.22)";
+  ctx.lineWidth = Math.max(1, H * 0.003);
+  ctx.beginPath();
+  ctx.arc(cx, cy, H * (0.085 + beat(t) * 0.01), 0, TAU);
+  ctx.stroke();
+  ctx.restore();
+  ctx.save();
   // tiny stars in the dark
   ctx.fillStyle = "#cfd6ff";
   for (let i = 0; i < 40; i++) {
@@ -507,31 +549,56 @@ function titleOverlay(ctx, st, t) {
   ctx.fillStyle = rg;
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
-  // smeared speed streaks running up to the right, pink on the left, pale on the right
+  // smoky warp streaks rushing up to the right: pink on the left, pale blue on the
+  // right, a dark gap between (drawn small, coloured, then added on top)
+  const lw = Math.max(64, Math.round(W / 2));
+  const lh = Math.max(36, Math.round(H / 2));
+  if (!st._warp || st._warp.width !== lw || st._warp.height !== lh) {
+    st._warp = Object.assign(document.createElement("canvas"), { width: lw, height: lh });
+  }
+  const wc = st._warp.getContext("2d");
+  wc.globalCompositeOperation = "copy";
+  wc.fillStyle = "rgba(0,0,0,0)";
+  wc.fillRect(0, 0, lw, lh);
+  wc.globalCompositeOperation = "source-over";
+  const tex = st.A.warp;
+  for (const [sc, speed, a] of [[1.0, 0.22, 0.9], [1.7, 0.36, 0.6]]) {
+    wc.save();
+    wc.translate(lw * 0.5, lh * 0.5);
+    wc.rotate(-0.52);
+    const tw = lw * 1.6 * sc;
+    const th2 = lh * 2.6;
+    const off = -(((t * speed) % 1) * tw);
+    wc.globalAlpha = a;
+    for (let n = -1; n <= 1; n++) wc.drawImage(tex, off + n * tw - tw * 0.5, -th2 / 2, tw, th2);
+    wc.restore();
+  }
+  wc.globalCompositeOperation = "source-in";
+  const col = wc.createLinearGradient(0, lh, lw, 0);
+  col.addColorStop(0, "rgba(255,90,190,0.7)");
+  col.addColorStop(0.32, "rgba(230,110,220,0.4)");
+  col.addColorStop(0.5, "rgba(60,30,90,0.12)");
+  col.addColorStop(0.7, "rgba(190,200,255,0.35)");
+  col.addColorStop(1, "rgba(220,230,255,0.6)");
+  wc.fillStyle = col;
+  wc.fillRect(0, 0, lw, lh);
   ctx.save();
-  const ang = -0.52;
-  for (let i = 0; i < 46; i++) {
-    const sp = 0.5 + hash(i) * 0.6;
-    const k = (t * sp + hash(i * 3)) % 1;
-    const x = W * (-0.2 + hash(i * 5) * 1.3) + k * W * 0.35;
-    const y = H * (0.1 + hash(i * 7) * 0.95) - k * H * 0.2;
-    const len = W * (0.06 + hash(i * 11) * 0.16);
-    const th = H * (0.004 + hash(i * 13) * 0.018);
-    const left = x < W * 0.45;
-    const dark = hash(i * 17) > 0.6;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    const g = ctx.createLinearGradient(-len / 2, 0, len / 2, 0);
-    const c = dark ? "40,8,40" : left ? "255,120,200" : "220,215,255";
-    const a = (dark ? 0.35 : 0.22) * Math.sin(k * Math.PI);
-    g.addColorStop(0, `rgba(${c},0)`);
-    g.addColorStop(0.5, `rgba(${c},${a})`);
-    g.addColorStop(1, `rgba(${c},0)`);
-    ctx.fillStyle = g;
-    ctx.globalCompositeOperation = dark ? "source-over" : "lighter";
-    ctx.fillRect(-len / 2, -th / 2, len, th);
-    ctx.restore();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(st._warp, 0, 0, W, H);
+  // glitter: fine glowing dust drifting with the streaks
+  for (let i = 0; i < 80; i++) {
+    const sp = 0.06 + hash(i * 3) * 0.08;
+    const k2 = (t * sp + hash(i * 5)) % 1;
+    const x = W * (-0.1 + hash(i * 7) * 0.9) + k2 * W * 0.25;
+    const y = H * (0.05 + hash(i * 11) * 1.0) - k2 * H * 0.15;
+    const left = x < W * 0.5;
+    const r = H * (0.0015 + hash(i * 13) * 0.003);
+    ctx.globalAlpha = (0.4 + 0.6 * hash(i * 17 + Math.floor(t * 8))) * Math.sin(k2 * Math.PI);
+    ctx.fillStyle = left ? "#ffb3e6" : "#dfe6ff";
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fill();
   }
   ctx.restore();
   // drift: the whole layout slides slowly down-left through the shot
@@ -893,5 +960,28 @@ export function buildArt() {
     }
   }
   rx.putImageData(rimg, 0, 0);
-  return { cloudBand, nebula, rays };
+  // smoky warp streaks for the title: noise stretched long along x, tileable in x
+  const WW = 1024;
+  const WH = 256;
+  const fbm4 = makeNoise(71);
+  const warp = document.createElement("canvas");
+  warp.width = WW;
+  warp.height = WH;
+  const wx = warp.getContext("2d");
+  const wimg = wx.createImageData(WW, WH);
+  for (let y = 0; y < WH; y++) {
+    for (let x = 0; x < WW; x++) {
+      const k = x / WW;
+      const u = k * 3;
+      const v = (y / WH) * 42;
+      const n = (a) => fbm4(a, v + fbm4(a * 0.5, v * 0.1, 2) * 3, 5);
+      const d = n(u) * (1 - k) + n(u - 3) * k;
+      const w = Math.max(0, d - 0.42) * 2.6;
+      const i = (y * WW + x) * 4;
+      wimg.data[i] = wimg.data[i + 1] = wimg.data[i + 2] = 255;
+      wimg.data[i + 3] = 255 * Math.min(1, w * w * 1.6);
+    }
+  }
+  wx.putImageData(wimg, 0, 0);
+  return { cloudBand, nebula, rays, warp };
 }

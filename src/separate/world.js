@@ -110,7 +110,7 @@ function heartGeo() {
   s.bezierCurveTo(-0.9, 1.05, -0.2, 1.05, 0, 0.5);
   s.bezierCurveTo(0.2, 1.05, 0.9, 1.05, 1.1, 0.55);
   s.bezierCurveTo(1.4, -0.1, 0.2, -0.6, 0, -1);
-  return new THREE.ExtrudeGeometry(s, { depth: 0.6, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.25, bevelSegments: 4, curveSegments: 18 }).center();
+  return new THREE.ExtrudeGeometry(s, { depth: 0.6, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.22, bevelSegments: 2, curveSegments: 7 }).center();
 }
 
 export function createWorld() {
@@ -295,7 +295,7 @@ export function createWorld() {
         ceiling.material.map.offset.y = t * 0.35;
         slabs.rotation.set(Math.sin(t * 0.6) * 0.05, Math.sin(t * 0.4) * 0.08, -0.62 + Math.sin(t * 0.5) * 0.02);
         hearts.forEach((h, i) => {
-          h.rotation.set(Math.sin(t * 0.7 + i) * 0.4, t * (0.5 + i * 0.2), Math.sin(t * 0.5 + i) * 0.2);
+          h.rotation.set(Math.sin(t * 0.7 + i) * 0.25, Math.sin(t * 0.6 + i * 2) * 0.55, -0.25 + Math.sin(t * 0.5 + i) * 0.15);
           h.position.set(h.userData.base[0], h.userData.base[1] + Math.sin(t * 1.3 + i * 2) * 0.35, h.userData.base[2]);
         });
         triangle.rotation.z = t * 0.6;
