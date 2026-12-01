@@ -130,18 +130,12 @@ function templeToken(ctx, st, P, t) {
 }
 
 export function render(ctx, st, t) {
-  const { W, H, video } = st;
+  const { W, H } = st;
   ctx.save();
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, W, H);
+  // the footage is a <video> under this canvas (object-fit: cover), so the
+  // canvas only clears and draws the words and the token on top
+  ctx.clearRect(0, 0, W, H);
   const P = plateRect(W, H);
-  if (video && video.readyState >= 2) {
-    try {
-      ctx.drawImage(video, P.x, P.y, P.w, P.h);
-    } catch {
-      /* frame not decodable yet */
-    }
-  }
   const cx = P.x + P.w / 2;
   const barY = P.y + P.h * 0.931;
   const bs = barSize(ctx, P);

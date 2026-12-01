@@ -143,14 +143,13 @@ async function loadFonts() {
 const audio = new Audio(`${BASE}audio/lasthope.mp3`);
 
 // ---- the footage plate: a muted video that follows the song's clock ------------
-const video = document.createElement("video");
+const video = document.getElementById("plate");
 video.muted = true;
 video.defaultMuted = true;
 video.playsInline = true;
 video.setAttribute("playsinline", "");
 video.setAttribute("muted", "");
 video.preload = "auto";
-video.crossOrigin = "anonymous";
 video.src = `${BASE}lasthope/plate.mp4`;
 state.video = video;
 if (params.has("debug")) window.__lh = { video, audio }; // for automated playback checks
