@@ -236,10 +236,7 @@ async function boot() {
   for (const t of [3, 9.5, 23]) render(ctx, state, t); // compile shaders before the clock starts
   const assets = loadFonts();
   // the player's token takes the pink figure's place once its image is in
-  const tok = (url, tint, glow) =>
-    url
-      ? loadImage(url, 15000).then((img) => (img ? tokenLooks(buildTokenSprites(img), tint, glow) : null))
-      : Promise.resolve(null);
+  const sprites = (url) => (url ? loadImage(url, 15000).then((img) => (img ? buildTokenSprites(img) : null)) : Promise.resolve(null));
   loadImage(`${BASE}separate/clouds.jpg`).then((img) => {
     if (!img) return;
     state.plate = img;
@@ -253,8 +250,17 @@ async function boot() {
     state.plateGrey = c;
   });
   const shade = Promise.all([
-    tok(payload.imageUrl, "#e0559c", "#ff4fa6").then((k) => (state.tok = k)),
-    tok(payload.imageUrl2, "#6f86ff", "#7f9bff").then((k) => (state.tok2 = k)),
+    sprites(payload.imageUrl).then((K) => {
+      if (!K) return;
+      state.tok = tokenLooks(K, "#e0559c", "#ff4fa6");
+      // in the split: deep magenta, lit from behind by a bright pink rim
+      state.tokS = tokenLooks(K, "#8a1470", "#ff4fc8");
+    }),
+    sprites(payload.imageUrl2).then((K) => {
+      if (!K) return;
+      // deep navy, with a pale blue rim
+      state.tok2 = tokenLooks(K, "#26347e", "#9fb8ff");
+    }),
   ]);
 
   if (params.has("seek")) {

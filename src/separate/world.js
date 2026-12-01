@@ -277,6 +277,7 @@ export function createWorld() {
         blueFig.position.set(4.4 + k * 1.2, 7.4 + k * 2.2, 2.5);
         blueFig.rotation.set(Math.PI - 0.15, -0.5 + k * 0.4, -0.25 - k * 0.3);
         shards.forEach((l, i) => {
+          l.visible = false; // the 2D layer draws the shards now
           l.rotation.set(t * l.userData.spin[0], t * l.userData.spin[1], t * l.userData.spin[2]);
           l.position.y += 0;
         });

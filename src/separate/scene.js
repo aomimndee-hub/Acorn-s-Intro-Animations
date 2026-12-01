@@ -362,6 +362,166 @@ function clouds(ctx, st, t) {
 }
 
 /** 5: the four-point star burning in a pink nebula. */
+/**
+ * 2: "SEPA RATE". Black, with a magenta haze on the left and a violet-blue one on
+ * the right. The pink token (deep magenta, rim-lit) bottom left, the blue token
+ * upside down top right, a wire triangle between them, white shards.
+ */
+function dots(ctx, st, x0, y0, rx, ry, color, a) {
+  const { U } = st;
+  const step = 7 * U + 3;
+  ctx.save();
+  ctx.fillStyle = color;
+  for (let y = y0 - ry; y < y0 + ry; y += step) {
+    for (let x = x0 - rx + ((Math.round(y / step) % 2) * step) / 2; x < x0 + rx; x += step) {
+      const d = Math.hypot((x - x0) / rx, (y - y0) / ry);
+      if (d >= 1) continue;
+      const k = 1 - d;
+      ctx.globalAlpha = a * k;
+      ctx.beginPath();
+      ctx.arc(x, y, step * 0.22 * Math.min(1, k * 1.5) + 0.3, 0, TAU);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function rimToken(ctx, tok, x, y, size, rot, t, glowA) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = glowA * (0.9 + 0.1 * Math.sin(t * 3));
+  const hs = size * tok.haloScale;
+  ctx.drawImage(tok.glow, -hs * 0.47, -hs * 0.47, hs * 0.94, hs * 0.94);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+  ctx.drawImage(tok.pink, -size / 2, -size / 2, size, size);
+  ctx.restore();
+}
+function splitShot(ctx, st, t, world) {
+  const { W, H } = st;
+  const lt = t - 8.93;
+  const k = prog(t, 8.93, 10.13);
+  // the camera starts close and settles back
+  const z = 1 + 0.16 * Math.exp(-lt / 0.22) - k * 0.03;
+  ctx.fillStyle = "#040108";
+  ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const [x, y, r, c] of [
+    [0.2, 0.15, 0.45, "130,12,96,0.42"],
+    [0.5, 0.4, 0.22, "110,20,140,0.28"],
+    [0.6, 0.18, 0.22, "80,36,160,0.22"],
+    [0.88, 0.75, 0.4, "36,40,160,0.38"],
+    [0.0, 0.58, 0.2, "190,16,130,0.25"],
+  ]) {
+    const g = ctx.createRadialGradient(W * x, H * y, 0, W * x, H * y, W * r);
+    g.addColorStop(0, `rgba(${c})`);
+    g.addColorStop(1, `rgba(${c.replace(/[\d.]+$/, "0")})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.restore();
+  dots(ctx, st, W * 0.3, 0, W * 0.45, H * 0.5, "rgba(255,90,200,1)", 0.3);
+  dots(ctx, st, W * 0.92, H * 1.0, W * 0.4, H * 0.4, "rgba(110,120,255,1)", 0.3);
+  dots(ctx, st, W * 0.85, H * 0.05, W * 0.25, H * 0.25, "rgba(140,140,255,1)", 0.2);
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(z, z);
+  ctx.translate(-W / 2, -H / 2);
+  // a thin pink line, like a thread between them
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const ln = ctx.createLinearGradient(0, H * 0.62, W * 0.58, H * 0.36);
+  ln.addColorStop(0, "rgba(255,60,180,0.6)");
+  ln.addColorStop(1, "rgba(255,60,180,0)");
+  ctx.strokeStyle = ln;
+  ctx.lineWidth = Math.max(1, H * 0.002);
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.64);
+  ctx.lineTo(W * 0.58, H * 0.37);
+  ctx.stroke();
+  ctx.restore();
+  // the wire triangle, turning in depth
+  const tw = Math.cos(t * 1.4);
+  const tri = [[0.535, 0.13 - k * 0.02], [0.535 + 0.085 * tw, 0.46], [0.535 - 0.01 * tw, 0.47]];
+  ctx.save();
+  ctx.strokeStyle = "rgba(235,225,255,0.85)";
+  ctx.lineWidth = Math.max(1, H * 0.0025);
+  ctx.shadowColor = "rgba(200,170,255,0.8)";
+  ctx.shadowBlur = H * 0.008;
+  ctx.beginPath();
+  tri.forEach(([x, y], n) => (n ? ctx.lineTo(W * x, H * y) : ctx.moveTo(W * x, H * y)));
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+  // the blue one, upside down, drifting away up to the right
+  const bx = W * (0.8 + k * 0.03);
+  const by = H * (0.2 - k * 0.06);
+  const bs = H * 0.95;
+  if (st.tok2) rimToken(ctx, st.tok2, bx, by, bs, Math.PI - 0.08 - k * 0.06, t, 0.55);
+  else if (world) {
+    const cv = world.render(W, H, st.dpr3, t, "split", k, true, false);
+    ctx.drawImage(cv, 0, 0, W, H);
+  }
+  // white shards around the blue one
+  ctx.save();
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "rgba(255,255,255,0.9)";
+  ctx.lineWidth = Math.max(1, H * 0.002);
+  for (let i = 0; i < 6; i++) {
+    const x = W * (0.72 + hash(i * 7) * 0.26) + Math.sin(t * 0.8 + i) * W * 0.01;
+    const y = H * (0.25 + hash(i * 11) * 0.6) - lt * H * 0.03;
+    const s2 = H * (0.012 + hash(i * 13) * 0.02);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(t * (1 + hash(i)) + i);
+    ctx.scale(1, 0.4 + 0.6 * Math.abs(Math.cos(t * 2 + i)));
+    ctx.beginPath();
+    ctx.moveTo(0, -s2);
+    ctx.lineTo(s2 * 0.5, s2 * 0.8);
+    ctx.lineTo(-s2 * 0.6, s2 * 0.5);
+    ctx.closePath();
+    if (i % 3 === 2) ctx.stroke();
+    else ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  // the pink one, bottom left
+  const px = W * 0.25;
+  const py = H * (0.8 - k * 0.015);
+  const ps = H * 0.92;
+  if (st.tokS) rimToken(ctx, st.tokS, px, py, ps, 0.02, t, 0.6);
+  // a long magenta flare reaching in from the left edge, and a sparkle by the pink one's head
+  star4(ctx, W * 0.075, H * 0.6, H * 0.42, 0.9, 0.42, "255,40,170");
+  star4(ctx, W * 0.075, H * 0.6, H * 0.18, 0.7, 0.42, "255,120,210");
+  star4(ctx, px + H * 0.03, py - ps * 0.27, H * 0.07, 0.9, 0, "255,235,250");
+  ctx.restore();
+  // the words
+  const tz = 1 + 0.45 * Math.exp(-lt / 0.2);
+  ctx.save();
+  ctx.translate(W * 0.5, H * 0.5);
+  ctx.scale(tz, tz);
+  ctx.fillStyle = "#f8e2f4";
+  ctx.shadowColor = "rgba(255,110,220,0.95)";
+  ctx.shadowBlur = H * 0.025;
+  ctx.font = `italic 400 ${H * 0.068}px ${ITALIC}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("SEPA", -H * 0.105, 0);
+  ctx.fillText("RATE", H * 0.115, 0);
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 0.6;
+  ctx.fillText("SEPA", -H * 0.105, 0);
+  ctx.fillText("RATE", H * 0.115, 0);
+  ctx.restore();
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.7);
+  v.addColorStop(0, "rgba(0,0,0,0)");
+  v.addColorStop(1, "rgba(0,0,0,0.45)");
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, W, H);
+}
+
 function starShot(ctx, st, t) {
   const { W, H, A } = st;
   const lt = t - 10.13;
@@ -418,12 +578,8 @@ function starShot(ctx, st, t) {
   ctx.stroke();
   ctx.restore();
 
-  // the star: long thin spikes, snapping to a new angle every two beats
-  const step = Math.max(0, Math.floor((t - B0) / (BEAT * 2)));
-  const since = t < B0 ? 1 : ((t - B0) % (BEAT * 2));
-  const angle = (n) => [0.78, -0.5, 0.35, -0.85, 0.05, 0.6, -0.25, 0.95][n % 8];
-  const turn = smooth(since, 0, 0.12);
-  const rot = (t < B0 ? lerp(0, angle(0), smooth(t, 10.34, 10.48)) : lerp(angle(Math.max(0, step - 1)), angle(step), step ? turn : 1)) + Math.sin(t * 0.6) * 0.04;
+  // the star turns steadily clockwise: upright at 11.4 s, a quarter turn every 0.9 s
+  const rot = ((t - 11.4) * Math.PI) / 1.8;
   const burst = Math.exp(-lt / 0.22);
   const arm = H * (0.3 + burst * 0.9 + beat(t) * 0.025);
   ctx.save();
@@ -437,8 +593,8 @@ function starShot(ctx, st, t) {
   ctx.fillRect(-H * 0.07, -H * 0.07, H * 0.14, H * 0.14);
   ctx.rotate(rot);
   for (let q = 0; q < 4; q++) {
-    const len = arm * (q % 2 ? 0.92 : 1.05);
-    const wd = H * 0.016 * (1 + burst);
+    const len = arm * (q % 2 ? 0.9 : 1.06);
+    const wd = H * 0.02 * (1 + burst);
     // glow under the spike, then the white spike tapering to a point
     for (const [w2, c] of [[wd * 3, "rgba(255,120,220,0.25)"], [wd, "rgba(255,246,255,1)"]]) {
       const g = ctx.createLinearGradient(0, 0, len, 0);
@@ -454,6 +610,16 @@ function starShot(ctx, st, t) {
     }
     ctx.rotate(Math.PI / 2);
   }
+  ctx.restore();
+  // a horizontal lens streak through the core
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const hf = ctx.createLinearGradient(cx - W * 0.4, 0, cx + W * 0.4, 0);
+  hf.addColorStop(0, "rgba(255,90,200,0)");
+  hf.addColorStop(0.5, "rgba(255,150,230,0.4)");
+  hf.addColorStop(1, "rgba(255,90,200,0)");
+  ctx.fillStyle = hf;
+  ctx.fillRect(cx - W * 0.4, cy - H * 0.004, W * 0.8, H * 0.008);
   ctx.restore();
   // the arrival: the screen-filling flare breaks up into pixels around the core
   if (burst > 0.02) {
@@ -760,39 +926,7 @@ export function render(ctx, st, t) {
     ctx.fillRect(0, 0, W, H);
     lyric(ctx, st, "...PLEASE COME BACK", 1, true);
   } else if (t < 10.13) {
-    // pink below, blue tumbling away above
-    const bg = ctx.createLinearGradient(0, H, W, 0);
-    bg.addColorStop(0, "#7a1468");
-    bg.addColorStop(0.35, "#2a0b3c");
-    bg.addColorStop(0.6, "#0a0616");
-    bg.addColorStop(1, "#16246a");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = 0.18;
-    ctx.drawImage(st.A.nebula, W * 0.1, -H * 0.2, W * 0.9, H * 1.4);
-    ctx.restore();
-    halftone(ctx, st, 0, H * 0.18, "rgba(255,90,190,1)", 0.4);
-    star4(ctx, W * 0.06, H * 0.62, H * 0.3, 0.9, 0.35, "255,60,170");
-    if (world) {
-      const cv = world.render(W, H, st.dpr3, t, "split", prog(t, 8.93, 10.13), !!st.tok, !!st.tok2);
-      if (st.tok) drawToken(ctx, st, world, "split", t);
-      ctx.drawImage(cv, 0, 0, W, H);
-      if (st.tok2) drawToken(ctx, st, world, "split", t, "blue");
-    }
-    ctx.save();
-    ctx.fillStyle = "#f3d8ee";
-    ctx.shadowColor = "rgba(255,120,210,0.9)";
-    ctx.shadowBlur = H * 0.02;
-    ctx.font = `italic 500 ${H * 0.06}px ${ITALIC}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.translate(W * 0.5, H * 0.5);
-    ctx.scale(0.88, 1);
-    ctx.fillText("SEPA", -H * 0.085, 0);
-    ctx.fillText("RATE", H * 0.11, 0);
-    ctx.restore();
+    splitShot(ctx, st, t, world);
   } else if (t < 20.63) {
     starShot(ctx, st, t);
   } else {
